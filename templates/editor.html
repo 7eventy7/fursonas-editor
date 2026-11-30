@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fursonas Editor</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rowdies:wght@700&family=DM+Sans:ital,wght@0,400;0,500;1,400;1,500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/editor-static/editor.css">
+</head>
+<body>
+  <div class="ed">
+    <aside class="ed-side">
+      <a class="main-entry" href="/edit/site"><span class="lock" aria-hidden="true">⌂</span><span>Main Page</span></a>
+      <div class="ed-brand">
+        <p class="ed-kicker">Local only</p>
+        <h1>Fursonas</h1>
+        <p class="ed-note">Saves files on this machine. Nothing here commits or publishes.</p>
+      </div>
+      <ul id="sona-list" class="sona-list" aria-label="Sona order"></ul>
+      <div class="side-actions">
+        <button type="button" id="new-open" class="btn primary">New sona</button>
+        <button type="button" id="site-open" class="btn">Site settings</button>
+      </div>
+    </aside>
+
+    <section class="ed-main" aria-label="Sona editor">
+      <p id="empty-state" class="empty-copy" hidden>Create a sona to start the gallery.</p>
+      <form id="sona-form" autocomplete="off" hidden>
+        <div class="form-head">
+          <h2 id="form-title">Sona</h2>
+          <p id="public-path" class="path-line"></p>
+        </div>
+
+        <fieldset>
+          <legend>Name</legend>
+          <div class="form-grid">
+            <label class="wide">Full name <input name="fullName" id="fullName" required maxlength="120"></label>
+            <label class="wide">Slug
+              <input name="slug" id="slug" required maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false">
+            </label>
+            <label class="wide">Tagline <input name="tagline" id="tagline" maxlength="180"></label>
+            <label class="wide">Short description
+              <textarea name="shortDescription" id="shortDescription" rows="5" maxlength="4000"></textarea>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Avatar</legend>
+          <div class="avatar-row">
+            <img id="avatar-preview" alt="" width="96" height="96">
+            <div>
+              <button type="button" id="avatar-change" class="btn">Change avatar</button>
+              <p class="hint">Kept as a transparent WebP, so art with no background stays clear.</p>
+            </div>
+          </div>
+          <div class="avatar-row menu-row">
+            <img id="menu-preview" alt="" width="64" height="64">
+            <div>
+              <button type="button" id="menu-change" class="btn">Menu button</button>
+              <p class="hint">Picture for this sona’s side button. Transparent images work.</p>
+            </div>
+          </div>
+          <label class="wide">Speech
+            <input name="speech" id="speech" maxlength="120" placeholder="A short line from this character">
+          </label>
+          <p class="hint">Shown in a little bubble for 3 seconds when the avatar is hovered.</p>
+        </fieldset>
+
+        <fieldset>
+          <legend>Biography</legend>
+          <div class="form-grid">
+            <p class="form-section wide">Details</p>
+            <label class="wide">Pronunciation <input name="pronunciation" id="pronunciation" maxlength="160"></label>
+            <label>Species <input name="species" id="species" maxlength="160"></label>
+            <label class="wide">Identifiers <input name="identifiers" id="identifiers" maxlength="240"></label>
+            <label>Gender <input name="gender" id="gender" maxlength="160"></label>
+            <label>Pronouns <input name="pronouns" id="pronouns" maxlength="160"></label>
+            <label>Orientation <input name="orientation" id="orientation" maxlength="160"></label>
+            <p class="form-section wide">Life</p>
+            <label>Nationality <input name="nationality" id="nationality" maxlength="160"></label>
+            <label>Date of birth <input type="text" name="dateOfBirth" id="dateOfBirth" maxlength="80" placeholder="1998-11-03"></label>
+            <label>Height <input name="height" id="height" maxlength="40" placeholder="6'1&quot;"></label>
+            <label>Weight <input name="weight" id="weight" maxlength="40"></label>
+            <p class="form-section wide">Nature</p>
+            <label>Personality type <input name="personalityType" id="personalityType" maxlength="160"></label>
+            <label>Temperament <input name="temperament" id="temperament" maxlength="160"></label>
+            <label>Alignment
+              <select name="alignment" id="alignment">
+                <option value="">—</option>
+                <option>Lawful Good</option>
+                <option>Neutral Good</option>
+                <option>Chaotic Good</option>
+                <option>Lawful Neutral</option>
+                <option>True Neutral</option>
+                <option>Chaotic Neutral</option>
+                <option>Lawful Evil</option>
+                <option>Neutral Evil</option>
+                <option>Chaotic Evil</option>
+              </select>
+            </label>
+            <label>Religion <input name="religion" id="religion" maxlength="160"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Palette</legend>
+          <p class="hint">Shown in the palette panel beside Details. It starts with fur color. Rename a field, change its color, or add the others you want on the page.</p>
+          <div id="palette-list" class="palette-list"></div>
+          <button type="button" id="palette-add" class="btn">Add color</button>
+        </fieldset>
+
+        <fieldset>
+          <legend>Theme</legend>
+          <div class="form-grid">
+            <label class="color-field">Primary
+              <span class="color-inputs">
+                <input type="color" id="primary-color" value="#1a1a1e">
+                <input type="text" id="primary-hex" maxlength="7" spellcheck="false" value="#1a1a1e">
+              </span>
+            </label>
+            <label class="color-field">Accent
+              <span class="color-inputs">
+                <input type="color" id="accent-color" value="#c983d7">
+                <input type="text" id="accent-hex" maxlength="7" spellcheck="false" value="#c983d7">
+              </span>
+            </label>
+            <p class="hint wide">Primary is the page color, including dark colors. Accent is the bright highlight.</p>
+            <label>Pattern
+              <select id="pattern">
+                <option value="none">None</option>
+                <option value="dots">Dots</option>
+                <option value="grid">Grid</option>
+                <option value="diagonal">Diagonal lines</option>
+                <option value="hexagons">Hexagons</option>
+                <option value="topographic">Topographic lines</option>
+                <option value="waves">Waves</option>
+              </select>
+            </label>
+            <label>Intensity
+              <span class="slider-line">
+                <input type="range" id="pattern-intensity" min="0" max="1" step="0.01" value="0.22">
+                <output id="intensity-out">22%</output>
+              </span>
+            </label>
+            <label>Scale
+              <span class="slider-line">
+                <input type="range" id="pattern-scale" min="0.5" max="2.5" step="0.01" value="1">
+                <output id="scale-out">1.00×</output>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Reference sheet</legend>
+          <p class="hint">Shown under the description. The shirt button on the sheet steps through these images.</p>
+          <div class="drop" data-drop="reference">Drop images here or <button type="button" data-browse="reference">browse</button></div>
+          <div id="reference-list" class="g-list" data-gallery-list="reference"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Canonical</legend>
+          <div class="drop" data-drop="canonical">Drop images here or <button type="button" data-browse="canonical">browse</button></div>
+          <div id="canonical-list" class="g-list" data-gallery-list="canonical"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Alternative</legend>
+          <div class="drop" data-drop="alternative">Drop images here or <button type="button" data-browse="alternative">browse</button></div>
+          <div id="alternative-list" class="g-list" data-gallery-list="alternative"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Pixelated</legend>
+          <div class="drop" data-drop="pixelated">Drop images here or <button type="button" data-browse="pixelated">browse</button></div>
+          <div id="pixelated-list" class="g-list" data-gallery-list="pixelated"></div>
+        </fieldset>
+
+        <div class="savebar">
+          <button type="button" id="delete-open" class="btn danger">Delete sona</button>
+          <div class="save-cluster">
+            <p id="status" role="status">Saved</p>
+            <button type="submit" class="btn primary" id="save-btn">Save</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <aside class="ed-preview" aria-label="Preview">
+      <div class="preview-bar">
+        <span>Preview</span>
+        <div class="preview-actions">
+          <button type="button" class="btn tiny" id="preview-phone">Phone</button>
+          <button type="button" class="btn tiny" id="preview-wide" aria-pressed="true">Wide</button>
+          <a id="preview-open" class="btn tiny" href="/" target="_blank" rel="noopener">Open</a>
+        </div>
+      </div>
+      <div class="preview-stage" id="preview-stage">
+        <iframe id="preview" title="Sona page preview"></iframe>
+      </div>
+    </aside>
+  </div>
+
+  <input type="file" id="file-avatar" accept="image/*" hidden>
+  <input type="file" id="file-menu" accept="image/*" hidden>
+  <input type="file" id="file-gallery" accept="image/*" multiple hidden>
+
+  <dialog id="new-dialog">
+    <form method="dialog" id="new-form">
+      <h2>New sona</h2>
+      <label>Full name <input id="new-name" required maxlength="120"></label>
+      <label>Slug <input id="new-slug" required maxlength="60" spellcheck="false"></label>
+      <p class="hint" id="new-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="new-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="site-dialog">
+    <form method="dialog" id="site-form">
+      <h2>Site settings</h2>
+      <label>Title <input id="site-title" required maxlength="80"></label>
+      <label>Base URL <input id="site-base" type="url" maxlength="200" placeholder="https://7eventy7.github.io/sonas"></label>
+      <p class="hint">The base URL is only for shared-link previews. Page links stay relative.</p>
+      <label>Generated site folder <input id="site-output" maxlength="500" placeholder="/path/to/output (blank = in place)"></label>
+      <p class="hint">After each generate, the finished site (without editor data) is copied here. Leave blank to keep it in the site folder.</p>
+      <fieldset>
+        <legend>Selfmade button</legend>
+        <p class="hint">These values are used when a gallery image is marked as selfmade.</p>
+        <label>Artist name <input id="site-selfmade-artist" required maxlength="120" placeholder="Your name"></label>
+        <label>Artist URL <input id="site-selfmade-url" type="url" required maxlength="200" placeholder="https://yoursite.com"></label>
+      </fieldset>
+      <p class="hint" id="site-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="site-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Save settings</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-dialog">
+    <h2>Delete this sona?</h2>
+    <p id="delete-copy"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="delete-cancel">Cancel</button>
+      <button type="button" class="btn danger" id="delete-confirm">Delete</button>
+    </div>
+  </dialog>
+
+  <dialog id="crop-dialog">
+    <h2>Crop avatar</h2>
+    <p class="hint">Drag to move. The square is what gets saved.</p>
+    <canvas id="crop-canvas" width="360" height="360"></canvas>
+    <label class="crop-zoom">Zoom
+      <input type="range" id="crop-zoom" min="1" max="3" step="0.01" value="1">
+    </label>
+    <div class="dialog-actions">
+      <button type="button" class="btn" id="crop-cancel">Cancel</button>
+      <button type="button" class="btn primary" id="crop-apply">Use avatar</button>
+    </div>
+  </dialog>
+
+  <script src="/editor-static/editor.js"></script>
+</body>
+</html>

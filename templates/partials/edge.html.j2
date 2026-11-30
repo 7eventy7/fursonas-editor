@@ -1,0 +1,4 @@
+{# Public pages only. The editor pages never include this partial.
+   Config for the self-contained sidebar in sidebar/ (see sidebar/README.md). #}
+<nav data-sidebar aria-label="Site"></nav>
+<script type="application/json" data-sidebar-config>{{ {"label": "Site", "sections": edge} | tojson }}</script>

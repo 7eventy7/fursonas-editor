@@ -1,0 +1,14 @@
+<header class="site-header">
+  {% if is_index %}
+  <h1 class="wordmark"><a href="{{ root }}index.html">{{ site.title }}</a></h1>
+  {% else %}
+  <a class="wordmark" href="{{ root }}index.html">{{ site.title }}</a>
+  {% endif %}
+  {% if site.description %}
+  <p class="kicker">{{ site.description }}</p>
+  {% endif %}
+  <nav class="nav-pills" aria-label="Primary">
+    <a class="pill" href="https://7eventy7.github.io/">7eventy7</a>
+    <a class="pill" href="{{ root }}index.html"{% if is_index %} aria-current="page"{% endif %}>Sonas</a>
+  </nav>
+</header>

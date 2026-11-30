@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Main Page · Fursonas Editor</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rowdies:wght@700&family=DM+Sans:ital,wght@0,400;0,500;1,400;1,500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/editor-static/editor.css">
+</head>
+<body>
+  <div class="ed">
+    <aside class="ed-side">
+      <a class="main-entry is-active" href="/edit/site" aria-current="page"><span class="lock" aria-hidden="true">⌂</span><span>Main Page</span></a>
+      <div class="ed-brand">
+        <p class="ed-kicker">Local only</p>
+        <h1>Fursonas</h1>
+        <p class="ed-note">Saves files on this machine. Nothing here commits or publishes.</p>
+      </div>
+      <ul id="sona-list" class="sona-list" aria-label="Sona order"></ul>
+      <div class="side-actions">
+        <a href="/edit?new=1" class="btn primary">New sona</a>
+        <a href="/edit?site=1" class="btn">Site settings</a>
+      </div>
+    </aside>
+
+    <section class="ed-main" aria-label="Main page editor">
+      <form id="main-form" autocomplete="off">
+        <div class="form-head">
+          <h2>Main Page</h2>
+          <p class="path-line">/sonas/</p>
+        </div>
+
+        <fieldset>
+          <legend>Text</legend>
+          <div class="form-grid">
+            <label class="wide">Title <input name="title" id="title" required maxlength="80"></label>
+            <p class="hint wide">Also used as the browser tab title.</p>
+            <label class="wide">Tagline <input name="tagline" id="tagline" maxlength="180"></label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Menu button</legend>
+          <div class="avatar-row menu-row">
+            <img id="menu-preview" alt="" width="64" height="64">
+            <div>
+              <button type="button" id="menu-change" class="btn">Upload menu button</button>
+              <p class="hint">Picture for the main page’s side button and beside the title. Transparent images work. Saved right away.</p>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Theme</legend>
+          <div class="form-grid">
+            <label class="color-field">Primary
+              <span class="color-inputs">
+                <input type="color" id="primary-color" value="#242429">
+                <input type="text" id="primary-hex" maxlength="7" spellcheck="false" value="#242429">
+              </span>
+            </label>
+            <label class="color-field">Accent
+              <span class="color-inputs">
+                <input type="color" id="accent-color" value="#c8c6ce">
+                <input type="text" id="accent-hex" maxlength="7" spellcheck="false" value="#c8c6ce">
+              </span>
+            </label>
+            <p class="hint wide">Primary is the page color, including dark colors. Accent is the bright highlight.</p>
+            <label>Pattern
+              <select id="pattern">
+                <option value="none">None</option>
+                <option value="dots">Dots</option>
+                <option value="grid">Grid</option>
+                <option value="diagonal">Diagonal lines</option>
+                <option value="hexagons">Hexagons</option>
+                <option value="topographic">Topographic lines</option>
+                <option value="waves">Waves</option>
+              </select>
+            </label>
+            <label>Intensity
+              <span class="slider-line">
+                <input type="range" id="pattern-intensity" min="0" max="1" step="0.01" value="0">
+                <output id="intensity-out">0%</output>
+              </span>
+            </label>
+            <label>Scale
+              <span class="slider-line">
+                <input type="range" id="pattern-scale" min="0.5" max="2.5" step="0.01" value="1">
+                <output id="scale-out">1.00×</output>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="savebar">
+          <span></span>
+          <div class="save-cluster">
+            <p id="status" role="status">Saved</p>
+            <button type="submit" class="btn primary" id="save-btn">Save</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <aside class="ed-preview" aria-label="Preview">
+      <div class="preview-bar">
+        <span>Preview</span>
+        <div class="preview-actions">
+          <button type="button" class="btn tiny" id="preview-phone">Phone</button>
+          <button type="button" class="btn tiny" id="preview-wide" aria-pressed="true">Wide</button>
+          <a id="preview-open" class="btn tiny" href="/sonas/" target="_blank" rel="noopener">Open</a>
+        </div>
+      </div>
+      <div class="preview-stage" id="preview-stage">
+        <iframe id="preview" title="Main page preview" src="/sonas/"></iframe>
+      </div>
+    </aside>
+  </div>
+
+  <input type="file" id="file-menu" accept="image/*" hidden>
+  <script src="/editor-static/editor-site.js"></script>
+</body>
+</html>
