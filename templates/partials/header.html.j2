@@ -8,7 +8,9 @@
   <p class="kicker">{{ site.description }}</p>
   {% endif %}
   <nav class="nav-pills" aria-label="Primary">
-    <a class="pill" href="https://7eventy7.github.io/">7eventy7</a>
+    {% if site.selfmadeUrl and site.selfmadeArtist %}
+    <a class="pill" href="{{ site.selfmadeUrl }}">{{ site.selfmadeArtist }}</a>
+    {% endif %}
     <a class="pill" href="{{ root }}index.html"{% if is_index %} aria-current="page"{% endif %}>Sonas</a>
   </nav>
 </header>

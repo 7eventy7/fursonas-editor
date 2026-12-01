@@ -75,7 +75,7 @@ def serve_site(rel: str):
     if (
         not parts
         or any(part in ("..",) or part.startswith(".") or part in BLOCKED for part in parts)
-        or parts[0].startswith("7eventy7.github.io")
+        or parts[0].endswith(".github.io")
     ):
         abort(404)
     root = generate.site_root().resolve()

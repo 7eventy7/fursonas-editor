@@ -284,9 +284,6 @@
     });
   }
 
-  const SELF_ARTIST = "7eventy7";
-  const SELF_URL = "https://7eventy7.github.io/";
-
   function applySelfmade(card) {
     const locked = card.querySelector('[data-field="selfmade"]').checked;
     const artist = card.querySelector('[data-field="artist"]');
@@ -294,8 +291,8 @@
     artist.disabled = locked;
     url.disabled = locked;
     if (locked) {
-      artist.value = SELF_ARTIST;
-      url.value = SELF_URL;
+      artist.value = state.site.selfmadeArtist || "";
+      url.value = state.site.selfmadeUrl || "";
     }
   }
 
@@ -375,8 +372,8 @@
   }
 
   function setPreview(slug) {
-    // The editor serves the site under /sonas/ so the preview matches
-    // https://7eventy7.github.io/sonas/<slug>/. On disk the page is <slug>/index.html.
+    // The editor serves the site under /sonas/ to match a GitHub Pages
+    // project site. On disk the page is <slug>/index.html.
     const page = "/sonas/" + encodeURIComponent(slug) + "/";
     $("#preview").src = page + "?t=" + Date.now();
     $("#preview-open").href = page;

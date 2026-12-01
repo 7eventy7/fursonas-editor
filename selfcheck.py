@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import sys
@@ -232,6 +233,8 @@ def check_editor_flow():
                 "title": "My Fursonas",
                 "description": "A collection of all my original characters!",
                 "baseUrl": "https://7eventy7.github.io/sonas",
+                "selfmadeArtist": "7eventy7",
+                "selfmadeUrl": "https://7eventy7.github.io/",
                 "order": [],
             },
             indent=2,
@@ -372,7 +375,8 @@ def main():
     check_zodiac()
     check_captions_and_rows()
     check_patterns()
-    check_real_site()
+    if os.environ.get("SELFCHECK_AUTHOR_SITE"):
+        check_real_site()  # asserts the original author's content; not usable on a fork
     check_http()
     check_editor_flow()
     print("selfcheck ok")

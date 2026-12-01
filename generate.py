@@ -83,10 +83,6 @@ NAMED_COLORS = {
     "silver": "#c0c0c0",
 }
 LONG_LIMIT = 4000
-HOME_URL = "https://7eventy7.github.io/"
-FURSONAS_URL = "https://7eventy7.github.io/sonas/"
-SELF_ARTIST = "7eventy7"
-SELF_URL = "https://7eventy7.github.io/"
 
 
 class EditorError(Exception):
@@ -461,9 +457,9 @@ def default_site() -> dict:
         "description": "",
         "menuIcon": "",
         "theme": default_site_theme(),
-        "baseUrl": FURSONAS_URL.rstrip("/"),
-        "selfmadeArtist": "7eventy7",
-        "selfmadeUrl": "https://7eventy7.github.io/",
+        "baseUrl": "",
+        "selfmadeArtist": "",
+        "selfmadeUrl": "",
         "order": [],
         "outputDir": "",
     }
@@ -506,7 +502,7 @@ def save_site(site: dict) -> None:
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mov"}
 
 
-def _clean_image(raw: dict, slug: str, selfmade_artist: str = "7eventy7", selfmade_url: str = "https://7eventy7.github.io/") -> dict | None:
+def _clean_image(raw: dict, slug: str, selfmade_artist: str = "", selfmade_url: str = "") -> dict | None:
     if not isinstance(raw, dict):
         return None
     file_path = clip(normalize_image_path(str(raw.get("file") or ""), slug), 240)
@@ -548,8 +544,8 @@ def normalize_sona(data: dict, slug: str, site: dict | None = None) -> dict:
     data = data or {}
     if site is None:
         site = load_site()
-    selfmade_artist = site.get("selfmadeArtist", "7eventy7")
-    selfmade_url = site.get("selfmadeUrl", "https://7eventy7.github.io/")
+    selfmade_artist = site.get("selfmadeArtist", "")
+    selfmade_url = site.get("selfmadeUrl", "")
     theme = data.get("theme") or {}
     pattern = theme.get("pattern") if theme.get("pattern") in PATTERNS else "none"
     alignment = clip(data.get("alignment") or "", 40)
@@ -696,14 +692,13 @@ def rewrite_slug_paths(data: dict, old: str, new: str) -> dict:
     return data
 
 
-def edge_nav(sonas: list[dict], *, current: str = "", root: str = "", on_character: bool = False, menu_icon: str = "") -> list[dict]:
+def edge_nav(sonas: list[dict], *, current: str = "", root: str = "", on_character: bool = False, menu_icon: str = "", home_label: str = "", home_url: str = "") -> list[dict]:
     """Left rail, in three stacks with a large gap between them.
 
-    Home always uses its public address, so this list
-    can move onto those sites later. There, point the paw at FURSONAS_URL
-    and each sona at FURSONAS_URL + "<slug>/". A character page is stored in
-    <slug>/ and served at /sonas/<slug>/, so the paw links back with
-    "../" and each sona links to "../<slug>/".
+    The first stack links to your own home page (site.json selfmadeArtist and
+    selfmadeUrl) and is left out when those are empty. A character page is
+    stored in <slug>/, so the paw links back with "../" and each sona links
+    to "../<slug>/".
     """
     def icon_url(rel: str) -> str:
         return f"{root}{rel}?v={asset_version(rel)}" if rel else ""
@@ -729,21 +724,28 @@ def edge_nav(sonas: list[dict], *, current: str = "", root: str = "", on_charact
                 "current": item["slug"] == current,
             }
         )
-    return [
-        {
-            "id": "home",
-            "items": [
-                {
-                    "id": "home",
-                    "label": "7eventy7",
-                    "icon": icon_url("images/icons/seven.png"),
-                    "href": HOME_URL,
-                    "current": False,
-                }
-            ],
-        },
-        {"id": "fursonas", "items": fursonas},
-    ]
+    home_icon = next(
+        (rel for rel in ("images/icons/home.png", "images/icons/seven.png") if (site_root() / rel).is_file()),
+        "",
+    )
+    stacks = []
+    if home_label and home_url:
+        stacks.append(
+            {
+                "id": "home",
+                "items": [
+                    {
+                        "id": "home",
+                        "label": home_label,
+                        "icon": icon_url(home_icon),
+                        "href": home_url,
+                        "current": False,
+                    }
+                ],
+            }
+        )
+    stacks.append({"id": "fursonas", "items": fursonas})
+    return stacks
 
 
 def _roster(sonas: list[dict]) -> list[dict]:
@@ -833,7 +835,7 @@ def render_all() -> None:
             site=site,
             sona=sona,
             sonas=roster,
-            edge=edge_nav(roster, current=sona["slug"], root=CHAR_PAGE_ROOT, on_character=True, menu_icon=site["menuIcon"]),
+            edge=edge_nav(roster, current=sona["slug"], root=CHAR_PAGE_ROOT, on_character=True, menu_icon=site["menuIcon"], home_label=site["selfmadeArtist"], home_url=site["selfmadeUrl"]),
             root=CHAR_PAGE_ROOT,
             is_index=False,
             **vitals,
@@ -847,7 +849,7 @@ def render_all() -> None:
     index_html = index_template.render(
         site=site,
         sonas=sonas,
-        edge=edge_nav(roster, current="", root="", menu_icon=site["menuIcon"]),
+        edge=edge_nav(roster, current="", root="", menu_icon=site["menuIcon"], home_label=site["selfmadeArtist"], home_url=site["selfmadeUrl"]),
         root="",
         is_index=True,
     )
@@ -1065,8 +1067,8 @@ def public_site(site: dict) -> dict:
         "theme": dict(site["theme"]),
         "baseUrl": site["baseUrl"],
         "outputDir": site.get("outputDir", ""),
-        "selfmadeArtist": site.get("selfmadeArtist", "7eventy7"),
-        "selfmadeUrl": site.get("selfmadeUrl", "https://7eventy7.github.io/"),
+        "selfmadeArtist": site.get("selfmadeArtist", ""),
+        "selfmadeUrl": site.get("selfmadeUrl", ""),
         "order": list(site["order"]),
     }
 
