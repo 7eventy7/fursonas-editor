@@ -56,7 +56,11 @@
                   {% for img in sona.reference.images %}
                   {% set alt = quoted_caption(img.caption) or img.alt or (called ~ " reference") %}
                   <figure class="ref-slide{% if img.mature %} is-mature{% endif %}"{% if not loop.first %} hidden{% endif %}>
+                    {% if img.type == "video" %}
+                    <video src="{{ root }}{{ img.file }}?v={{ asset_v(img.file) }}" muted loop poster="{{ root }}{{ img.thumb }}?v={{ asset_v(img.thumb) }}" aria-label="{{ alt }}"{% if img.width %} width="{{ img.width }}" height="{{ img.height }}"{% endif %} controls playsinline preload="none"></video>
+                    {% else %}
                     <img src="{{ root }}{{ img.file }}?v={{ asset_v(img.file) }}" alt="{{ alt }}"{% if img.width %} width="{{ img.width }}" height="{{ img.height }}"{% endif %} decoding="async">
+                    {% endif %}
                   </figure>
                   {% endfor %}
                   {% else %}
@@ -170,6 +174,8 @@
                  data-gallery="{{ gallery }}"
                  data-file="{{ img.file }}"
                  data-full="{{ image_root }}{{ img.file }}?v={{ version(img.file) }}"
+                 data-type="{{ img.type }}"
+                 data-poster="{{ image_root }}{{ img.thumb }}?v={{ version(img.thumb) }}"
                  data-alt="{{ alt }}"
                  data-caption="{{ img.caption }}"
                  data-artist-name="{{ img.artistName }}"
@@ -252,6 +258,7 @@
   <div id="peek" hidden>
     <p id="peek-caption"></p>
     <img id="peek-photo" alt="">
+    <video id="peek-video" muted loop autoplay playsinline hidden></video>
   </div>
 
   <dialog class="lightbox" id="lightbox" aria-label="Image preview">
@@ -262,6 +269,8 @@
       <figure class="lb-figure">
         <div class="lb-photo-wrap" id="lb-photo-wrap">
           <img class="lb-photo" id="lb-photo" alt="">
+          <video class="lb-photo" id="lb-video" muted loop playsinline hidden></video>
+          <button type="button" class="lb-pause" id="lb-pause" aria-label="Pause video" hidden><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z"/></svg></button>
           <button type="button" class="reveal-btn lb-reveal" id="lb-reveal" hidden>Reveal</button>
         </div>
         <figcaption class="lb-meta" id="lb-meta" aria-live="polite">

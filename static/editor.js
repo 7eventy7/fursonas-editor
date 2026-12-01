@@ -268,6 +268,7 @@
           <div class="g-fields">
             <div class="g-top">
               <span class="badge">Drag to reorder</span>
+              ${image.type === "video" || image.type === "gif" ? `<span class="badge">${image.type === "video" ? "Video" : "GIF"}</span>` : ""}
               <button type="button" class="btn tiny" data-remove="${index}">Remove</button>
             </div>
             <label>Artwork Name <input data-field="caption" value="${esc(image.caption)}" maxlength="400"></label>
@@ -411,9 +412,15 @@
 
   async function uploadGallery(gallery, files) {
     if (!state.sona || !files || !files.length) return;
+    const MAX_BYTES = 50 * 1024 * 1024;
+    const tooBig = Array.from(files).find((file) => file.size > MAX_BYTES);
+    if (tooBig) {
+      setStatus(tooBig.name + " is over the 50 MB limit.", "is-error");
+      return;
+    }
     const body = new FormData();
     Array.from(files).forEach((file) => body.append("files", file));
-    setStatus("Processing images…");
+    setStatus("Processing uploads…");
     try {
       const data = await api("/api/sonas/" + encodeURIComponent(state.sona.slug) + "/images?gallery=" + gallery, {
         method: "POST",

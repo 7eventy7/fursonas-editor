@@ -8,7 +8,7 @@ import traceback
 from pathlib import Path
 
 from flask import Flask, abort, jsonify, redirect, request, send_file, send_from_directory
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, RequestEntityTooLarge
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -28,7 +28,7 @@ BLOCKED = {
 }
 
 app = Flask(__name__, template_folder=str(LOCAL_DIR / "templates"))
-app.config["MAX_CONTENT_LENGTH"] = 40 * 1024 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 24 * images.MAX_MEDIA_BYTES + 1024 * 1024
 
 
 def api_error(message: str, code: int):
@@ -43,6 +43,11 @@ def handle_editor(err):
 @app.errorhandler(images.ImageProcessError)
 def handle_image(err):
     return api_error(str(err), 400)
+
+
+@app.errorhandler(RequestEntityTooLarge)
+def handle_too_large(_err):
+    return api_error("Files can be at most 50 MB.", 413)
 
 
 @app.errorhandler(FileNotFoundError)
@@ -219,7 +224,7 @@ def post_images(slug: str):
         raise EditorError("Pick a gallery.")
     uploads = [item for item in request.files.getlist("files") if item and item.filename]
     if not uploads:
-        raise EditorError("Drop an image to add it.")
+        raise EditorError("Drop an image, GIF, or video to add it.")
     if len(uploads) > 24:
         raise EditorError("Add up to 24 images at a time.")
     folder = generate.images_dir(slug)
@@ -227,11 +232,12 @@ def post_images(slug: str):
     created = []
     for upload in uploads:
         stem = "img-" + secrets.token_hex(4)
-        while (folder / f"{stem}.webp").exists():
+        while any(folder.glob(f"{stem}.*")):
             stem = "img-" + secrets.token_hex(4)
-        meta = images.gallery_versions(upload.stream, folder, stem)
+        meta = images.media_versions(upload.stream, folder, stem)
         created.append(
             {
+                "type": meta["type"],
                 "file": f"{generate.image_prefix(slug)}{meta['full_name']}",
                 "thumb": f"{generate.image_prefix(slug)}{meta['thumb_name']}",
                 "alt": "",

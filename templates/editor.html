@@ -159,25 +159,25 @@
         <fieldset>
           <legend>Reference sheet</legend>
           <p class="hint">Shown under the description. The shirt button on the sheet steps through these images.</p>
-          <div class="drop" data-drop="reference">Drop images here or <button type="button" data-browse="reference">browse</button></div>
+          <div class="drop" data-drop="reference">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="reference">browse</button></div>
           <div id="reference-list" class="g-list" data-gallery-list="reference"></div>
         </fieldset>
 
         <fieldset>
           <legend>Canonical</legend>
-          <div class="drop" data-drop="canonical">Drop images here or <button type="button" data-browse="canonical">browse</button></div>
+          <div class="drop" data-drop="canonical">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="canonical">browse</button></div>
           <div id="canonical-list" class="g-list" data-gallery-list="canonical"></div>
         </fieldset>
 
         <fieldset>
           <legend>Alternative</legend>
-          <div class="drop" data-drop="alternative">Drop images here or <button type="button" data-browse="alternative">browse</button></div>
+          <div class="drop" data-drop="alternative">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="alternative">browse</button></div>
           <div id="alternative-list" class="g-list" data-gallery-list="alternative"></div>
         </fieldset>
 
         <fieldset>
           <legend>Pixelated</legend>
-          <div class="drop" data-drop="pixelated">Drop images here or <button type="button" data-browse="pixelated">browse</button></div>
+          <div class="drop" data-drop="pixelated">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="pixelated">browse</button></div>
           <div id="pixelated-list" class="g-list" data-gallery-list="pixelated"></div>
         </fieldset>
 
@@ -208,7 +208,7 @@
 
   <input type="file" id="file-avatar" accept="image/*" hidden>
   <input type="file" id="file-menu" accept="image/*" hidden>
-  <input type="file" id="file-gallery" accept="image/*" multiple hidden>
+  <input type="file" id="file-gallery" accept="image/*,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.gif" multiple hidden>
 
   <dialog id="new-dialog">
     <form method="dialog" id="new-form">

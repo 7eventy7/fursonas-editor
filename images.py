@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import io
+import shutil
+import subprocess
+import tempfile
 from pathlib import Path
 
 import site_config
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
+MAX_MEDIA_BYTES = 50 * 1024 * 1024
 MAX_LONG_EDGE = 2400
 THUMB_WIDTH = 480
 AVATAR_SIZE = 512
@@ -240,3 +245,78 @@ def write_monogram(dest: Path, letter: str, accent: str) -> None:
         fill=(255, 255, 255),
     )
     save_webp(img, dest, AVATAR_QUALITY)
+
+
+def sniff_media(head: bytes) -> tuple[str, str] | None:
+    """Return (kind, extension) from the file's leading bytes, ignoring its name."""
+    if head[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif", "gif"
+    if head[:4] == b"\x1aE\xdf\xa3":
+        return "video", "webm"
+    if head[4:8] == b"ftyp":
+        return "video", "mov" if head[8:12] == b"qt  " else "mp4"
+    return None
+
+
+def _read_limited(source) -> bytes:
+    data = source.read(MAX_MEDIA_BYTES + 1)
+    if len(data) > MAX_MEDIA_BYTES:
+        raise ImageProcessError("Files can be at most 50 MB.")
+    return data
+
+
+def _poster_from_video(path: Path) -> Image.Image:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise ImageProcessError("Video uploads need ffmpeg installed to make a preview frame.")
+    with tempfile.TemporaryDirectory() as tmp:
+        frame = Path(tmp) / "frame.png"
+        for seek in ("1", "0"):
+            subprocess.run(
+                [ffmpeg, "-y", "-v", "error", "-ss", seek, "-i", str(path), "-frames:v", "1", str(frame)],
+                capture_output=True,
+                timeout=60,
+            )
+            if frame.is_file() and frame.stat().st_size:
+                break
+        if not frame.is_file() or not frame.stat().st_size:
+            raise ImageProcessError("That video could not be read.")
+        img = Image.open(frame)
+        img.load()
+        return img
+
+
+def media_versions(source, folder: Path, stem: str) -> dict:
+    """Store an upload as an image, animated GIF, or video with a still thumbnail."""
+    data = _read_limited(source)
+    sniffed = sniff_media(data[:16])
+    if sniffed is None:
+        meta = gallery_versions(io.BytesIO(data), folder, stem)
+        meta["type"] = "image"
+        return meta
+    kind, ext = sniffed
+    folder = _inside_site(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    full_name = f"{stem}.{ext}"
+    thumb_name = f"{stem}-thumb.webp"
+    target = folder / full_name
+    target.write_bytes(data)
+    try:
+        if kind == "gif":
+            still = clean_image(open_image(target))
+        else:
+            still = clean_image(_poster_from_video(target))
+        thumb = resize_width(limit_long_edge(still, MAX_LONG_EDGE), THUMB_WIDTH)
+        save_webp(thumb, folder / thumb_name, THUMB_QUALITY)
+    except Exception:
+        target.unlink(missing_ok=True)
+        raise
+    return {
+        "type": kind,
+        "full_name": full_name,
+        "thumb_name": thumb_name,
+        "width": still.width,
+        "height": still.height,
+        "thumbWidth": thumb.width,
+        "thumbHeight": thumb.height,
+    }

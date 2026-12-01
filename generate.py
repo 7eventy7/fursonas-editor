@@ -503,6 +503,9 @@ def save_site(site: dict) -> None:
     site_json_path().write_text(json.dumps(site, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+VIDEO_SUFFIXES = {".mp4", ".webm", ".mov"}
+
+
 def _clean_image(raw: dict, slug: str, selfmade_artist: str = "7eventy7", selfmade_url: str = "https://7eventy7.github.io/") -> dict | None:
     if not isinstance(raw, dict):
         return None
@@ -520,7 +523,11 @@ def _clean_image(raw: dict, slug: str, selfmade_artist: str = "7eventy7", selfma
         except (TypeError, ValueError):
             return 0
 
+    suffix = Path(file_path).suffix.lower()
+    kind = "gif" if suffix == ".gif" else "video" if suffix in VIDEO_SUFFIXES else "image"
+
     return {
+        "type": kind,
         "file": file_path,
         "thumb": thumb,
         "alt": bare_caption(clip(raw.get("alt") or "", 300).replace("\n", " ")),
@@ -783,7 +790,9 @@ def _write_og(sona: dict) -> None:
     for group in ("reference", "canonical"):
         images_list = sona[group]["images"]
         if images_list and _file_exists(images_list[0]["file"]):
-            source = site_root() / images_list[0]["file"]
+            first = images_list[0]
+            still = first["thumb"] if first["type"] == "video" else first["file"]
+            source = site_root() / still
             break
     if source is None and _file_exists(sona["avatar"]):
         source = site_root() / sona["avatar"]
