@@ -8,10 +8,8 @@ import re
 import shutil
 import sys
 import tempfile
-import xml.etree.ElementTree as ET
 from datetime import date
 from pathlib import Path
-from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -130,69 +128,129 @@ def check_captions_and_rows():
     expect(gallery_rows(list(range(4))) == [[0], [1, 2, 3]], "one leftover leads")
 
 
-def svg_path_coordinates(data):
-    tokens = re.findall(r"[A-Za-z]|-?\d+(?:\.\d+)?", data)
-    points = []
-    x = y = 0.0
-    command = None
-    index = 0
-    while index < len(tokens):
-        if tokens[index].isalpha():
-            command = tokens[index]
-            index += 1
-            if command == "Z":
-                continue
-        if command in ("M", "L"):
-            x, y = map(float, tokens[index:index + 2])
-            index += 2
-            points.append((x, y))
-            if command == "M":
-                command = "L"
-        elif command == "C":
-            values = list(map(float, tokens[index:index + 6]))
-            index += 6
-            points.extend(zip(values[::2], values[1::2]))
-            x, y = points[-1]
-        elif command == "V":
-            y = float(tokens[index])
-            index += 1
-            points.append((x, y))
-        else:
-            raise ValueError(f"Unsupported SVG path command: {command}")
-    return points
-
-
 def check_patterns():
-    supported = ("none", "dots", "grid", "diagonal", "hexagons", "topographic", "waves")
-    expect(generate.PATTERNS == supported, "supported patterns exclude noise")
+    supported = (
+        "none",
+        "alligned-dots",
+        "staggered-dots",
+        "swiss-crosses",
+        "straight-lines",
+        "dashed-lines",
+        "chevron-lines",
+        "wavy-lines",
+        "alligned-grid",
+        "nested-squares",
+        "isometric-grid",
+        "honeycomb-hexagons",
+        "overlapping-circles",
+        "outlined-rings",
+        "fishing-scales",
+    )
+    expect(generate.PATTERNS == supported, "supported patterns are the velobranding set")
     legacy = generate.normalize_sona(
         {"fullName": "Legacy Pattern", "theme": {"pattern": "noise"}},
         "legacy-pattern",
     )
     expect(legacy["theme"]["pattern"] == "none", "legacy noise pattern falls back to none")
+    expect(legacy["theme"]["patternScale"] == 1 and legacy["theme"]["patternIntensity"] == 1 and legacy["theme"]["patternRotation"] == 0, "patterns start full size, full accent, and upright")
+    expect("patternAnimated" not in legacy["theme"] and "patternDirection" not in legacy["theme"], "backgrounds stay still")
+    old_axis = generate.normalize_sona(
+        {"fullName": "Legacy Axis", "theme": {"pattern": "dots", "patternScale": 9, "patternAnimated": True}},
+        "legacy-axis",
+    )
+    expect(old_axis["theme"]["pattern"] == "none", "old gradient patterns fall back to none")
+    expect(old_axis["theme"]["patternScale"] == 2.5 and "patternAnimated" not in old_axis["theme"], "scale stays in range and motion is not stored")
+    dimmed = generate.normalize_sona(
+        {"fullName": "Dim", "theme": {"pattern": "alligned-dots", "patternIntensity": 4}},
+        "dim",
+    )
+    expect(dimmed["theme"]["patternIntensity"] == 1, "intensity stays in range")
+    spun = generate.normalize_sona(
+        {"fullName": "Spun", "theme": {"pattern": "alligned-dots", "patternRotation": 400}},
+        "spun",
+    )
+    expect(spun["theme"]["patternRotation"] == 180, "rotation stays in range")
 
     editor = (generate.LOCAL_DIR / "templates" / "editor.html").read_text(encoding="utf-8")
-    expect('value="noise"' not in editor, "noise is absent from editor choices")
+    expect('value="noise"' not in editor and 'value="dots"' not in editor, "old patterns are absent from editor choices")
+    expect('id="pattern-scale"' in editor and 'id="pattern-intensity"' in editor and 'id="pattern-rotate"' in editor and "pattern-motion" not in editor, "scale, intensity, and rotation are the pattern controls")
+    expect('id="folds-expand"' in editor and 'id="folds-collapse"' in editor, "the editor can expand and collapse every section")
+    expect("v1.2.0" in editor and 'id="credits-open"' in editor and 'id="title-glow-on"' in editor and "glow-grid" not in editor and "text-glow" not in editor, "glow sits with the type controls")
+    credits = (generate.LOCAL_DIR / "static" / "credits.js").read_text(encoding="utf-8")
+    expect("Velo Branding" in credits and "16Personalities" in credits and "cadwellcoyote" in credits and "elitescouter" in credits and "hylienna" in credits, "credits name the resources and thanks")
+    expect("fonts.google.com" in credits and "lucide.dev" in credits and "flask.palletsprojects.com" in credits and "python-pillow.github.io" in credits and "ffmpeg.org" in credits, "credits link the providers the editor actually uses")
+    expect("<summary>Theme</summary>" in editor and "<summary>Sona</summary>" in editor and "<summary>Images</summary>" in editor, "the editor folds into theme, sona, and images")
+    expect('id="section-add"' in editor and 'id="reference-fold"' in editor and "Add new gallery section" in editor and 'id="canonicalTitle"' not in editor, "galleries can be added and the reference sheet stays put")
+    sections = generate.normalize_sona(
+        {"fullName": "Sections", "sections": [
+            {"id": "canonical", "title": "True Form", "images": []},
+            {"id": "sketches", "title": "Sketches", "images": []},
+        ]},
+        "sections",
+    )
+    expect([item["id"] for item in sections["sections"]] == ["canonical", "sketches"], "saved sections replace the fixed three")
+    expect(sections["canonicalTitle"] == "True Form" and sections["pixelated"]["images"] == [] and sections["sections"][1]["note"] == "", "a removed gallery stays off the page data and a new one has no built-in note")
+    expect(sections["sections"][0]["note"] == "Truest definitive character representations.", "a built-in gallery keeps its description when none was saved")
+    noted = generate.normalize_sona(
+        {"fullName": "Noted", "sections": [
+            {"id": "canonical", "title": "True Form", "note": "A custom line.", "images": []},
+            {"id": "sketches", "title": "Sketches", "note": "  ", "images": []},
+        ]},
+        "noted",
+    )
+    expect(noted["sections"][0]["note"] == "A custom line." and noted["sections"][1]["note"] == "", "gallery descriptions save as typed, including a blank one")
+    hidden = generate.normalize_sona({"fullName": "Hidden", "visibility": "private"}, "hidden")
+    shown = generate.normalize_sona({"fullName": "Shown"}, "shown")
+    expect(hidden["visibility"] == "private" and shown["visibility"] == "public", "a sona is public until it is set to private")
+    rail = generate.edge_nav(
+        [
+            {"slug": "shown", "name": "Shown", "menuIcon": "", "visibility": "public"},
+            {"slug": "hidden", "name": "Hidden", "menuIcon": "", "visibility": "private"},
+        ],
+        current="",
+        root="",
+        menu_icon="",
+        home_label="",
+        home_url="",
+    )
+    rail_labels = [item["label"] for section in rail for item in section["items"]]
+    expect(rail_labels == ["Fursonas", "Shown"], "private sonas stay off the site rail")
+    expect('id="vis-public"' in editor and 'id="vis-private"' in editor, "the editor can mark a page public or private")
+    script = (generate.LOCAL_DIR / "static" / "editor.js").read_text(encoding="utf-8")
+    sheet = (generate.LOCAL_DIR / "templates" / "sona.html.j2").read_text(encoding="utf-8")
+    expect("data-collapse" in script and "data-remove-section" in script and "data-section-note" in script, "each gallery can collapse, be removed, or change its description")
+    expect("Reference Sheet(s)" in script and 'id: "reference"' in script and "removable" in script, "the reference sheet matches the other galleries and has no remove button")
+    expect("gallery_rows(section.images)" in sheet, "added galleries still pack artwork into rows of three")
+    expect('id="taglineHover"' in editor and 'id="avatarArtist"' in editor and 'id="tagline-backline-color"' in editor, "tagline hover, backline, and avatar artist are editor fields")
+    sheet = (generate.LOCAL_DIR / "templates" / "sona.html.j2").read_text(encoding="utf-8")
+    expect("reference.images|length < 2" in sheet and "ref-outfit" in sheet, "the shirt button is hidden until a second sheet exists")
+    legacy_glow = generate.normalize_sona(
+        {"fullName": "Glow", "theme": {"textGlow": True, "accentGlow": False, "textGlowStrength": 0.8, "accentGlowStrength": 0.2}},
+        "glow",
+    )
+    expect(legacy_glow["theme"]["titleGlow"] is True and legacy_glow["theme"]["bodyGlow"] is True and legacy_glow["theme"]["titleGlowStrength"] == 0.8, "older main-text glow covers title and body")
+    expect(legacy_glow["theme"]["taglineGlow"] is False and legacy_glow["theme"]["labelGlow"] is False and "textGlow" not in legacy_glow["theme"], "older accent glow stays off for tagline and labels")
     css = (generate.site_root() / "css" / "site.css").read_text(encoding="utf-8")
-    expect(".pattern-noise" not in css, "noise styles are removed")
-    for name in ("diagonal", "hexagons", "topographic"):
-        block = re.search(rf"\.pattern-{name}::before\s*\{{(.*?)\n\}}", css, re.S)
-        expect(block is not None, f"{name} style exists")
-        images = re.findall(r'(?:-webkit-)?mask-image: url\("data:image/svg\+xml,([^"]+)"\);', block.group(1))
-        expect(len(images) == 2 and images[0] == images[1], f"{name} masks agree across browsers")
-        tile = ET.fromstring(unquote(images[0]))
-        view_box = tile.get("viewBox", "").split()
-        expect(tile.get("width") == view_box[2], f"{name} tile width matches its viewBox")
-        expect(tile.get("height") == view_box[3], f"{name} tile height matches its viewBox")
-        if name in ("hexagons", "topographic"):
-            paths = tile.findall(".//{http://www.w3.org/2000/svg}path")
-            expect(paths and all(path.get("d", "").rstrip().endswith("Z") for path in paths), f"{name} contours are closed")
-            width, height = float(view_box[2]), float(view_box[3])
-            for path in paths:
-                expect(
-                    all(0 < x < width and 0 < y < height for x, y in svg_path_coordinates(path.get("d", ""))),
-                    f"{name} contour stays inside its tile",
-                )
+    expect(".pattern-noise" not in css and "repeating-linear-gradient" not in css, "hand-coded gradients are removed")
+    expect("velo-pattern-move" not in css and "translate3d" not in css, "patterns do not animate")
+    expect("--pattern-w: 43.5px" in css and "--pattern-h: 75.34px" in css and "--pattern-w: 30.14px" in css and "--pattern-h: 52.2px" in css and "--pattern-w: 58px" in css, "non-square tiles keep their size")
+    expect("calc(var(--pattern-w) * var(--pattern-scale))" in css, "scale multiplies both tile axes")
+    expect("%23E5E5E5" in css and "#FFFFFF" not in css, "pattern field defaults to light gray")
+    tiles = generate.pattern_tiles()
+    expect(set(tiles) == set(supported) - {"none"}, "every pattern keeps its svg tile")
+    colored = generate.recolor_pattern_image(tiles["fishing-scales"], "#112233", "#abcdef")
+    expect("%23112233" in colored and "%23ABCDEF" in colored, "primary and accent replace the tile colors")
+    expect("%23E5E5E5" not in colored and "%23000000" not in colored, "default gray and black do not remain")
+    expect("%23ABCDEF" in generate.recolor_pattern_image(tiles["alligned-dots"], "#E5E5E5", "#abcdef"), "ink recolors even when the field stays gray")
+    half = generate.recolor_pattern_image(tiles["alligned-dots"], "#000000", "#ffffff", 0.5)
+    expect("%23808080" in half and "%23FFFFFF" not in half, "intensity blends the accent toward the field")
+    for name in supported:
+        if name == "none":
+            continue
+        expect(f"pattern-{name}::before" in css, f"{name} style exists")
+        expect(f'value="{name}"' in editor, f"{name} is an editor choice")
+    expect(">Alligned Dots<" in editor and ">Fishing Scales<" in editor, "pattern names keep the supplied spelling")
+    expect(editor.find(">Background</p>") < editor.find(">Type</p>"), "background controls sit above the type controls")
 
 
 def check_http():
@@ -257,14 +315,24 @@ def _editor_flow(tmp: Path):
     expect(created.status_code == 200, created.get_data(as_text=True))
     fresh = created.get_json()
     expect(fresh["palette"] == [{"name": "Fur Color", "color": "#ffffff"}], "new sona starts with fur color")
+    expect(fresh["theme"]["titleColor"] == "#ffffff" and fresh["theme"]["bodyColor"] == "#ffffff", "new sona text stays white")
+    expect(fresh["theme"]["titleFont"] == "rowdies" and fresh["theme"]["bodyFont"] == "dm-sans", "new sona keeps the title and body fonts")
+    expect(fresh["theme"]["taglineFont"] == "dm-sans" and fresh["theme"]["labelFont"] == "jetbrains-mono", "new sona keeps the tagline and label fonts")
+    expect("taglineUseAccent" not in fresh["theme"] and fresh["theme"]["labelUseAccent"] is True, "labels can use the accent color, and the tagline keeps its own")
+    expect(fresh["canonicalTitle"] == "Canonical Art" and fresh["alternativeTitle"] == "Alternative Art" and fresh["pixelatedTitle"] == "Pixelated Art", "gallery headings start with their original names")
+    expect(fresh["theme"]["titleGlow"] is False and fresh["theme"]["bodyGlow"] is False and fresh["theme"]["taglineGlow"] is False and fresh["theme"]["labelGlow"] is False, "new sona text does not glow")
+    expect("textGlow" not in fresh["theme"] and "accentGlow" not in fresh["theme"], "glow is stored per type")
+    expect(fresh["theme"]["titleShadow"] == "#000000" and fresh["theme"]["taglineBackline"] == "#050506", "title shadow and tagline backline start black")
+    expect(fresh["theme"]["patternScale"] == 1 and fresh["theme"]["patternIntensity"] == 1 and fresh["theme"]["patternRotation"] == 0 and "patternAnimated" not in fresh["theme"], "new backgrounds stay still, upright, at full size and accent")
     expect("eyeColor" not in fresh and "furColor" not in fresh, "eye and fur text fields removed")
     main = client.put(
         "/api/main-page",
         json={
             "title": "Den of Sonas",
             "tagline": "Tag line",
+            "taglineHover": "A quieter line",
             "description": "About this page",
-            "theme": {"primaryColor": "#101820", "accentColor": "#ff8800", "pattern": "dots", "patternIntensity": 0.5, "patternScale": 1.5},
+            "theme": {"primaryColor": "#101820", "accentColor": "#ff8800", "pattern": "isometric-grid", "patternScale": 1.8, "patternIntensity": 0.5},
         },
     )
     expect(main.status_code == 200, main.get_data(as_text=True))
@@ -272,9 +340,11 @@ def _editor_flow(tmp: Path):
     expect(site_menu.status_code == 200, site_menu.get_data(as_text=True))
     home = (tmp / "index.html").read_text(encoding="utf-8")
     expect("<title>Den of Sonas</title>" in home, "tab title uses the title field")
-    expect("Tag line" in home and "About this page" in home, "tagline and description render")
-    expect("pattern-dots" in home and "#ff8800" in home and "#101820" in home, "main page theme renders")
-    expect('src="images/menu.webp' in home and "icons/sonas.png" not in home, "main page menu button replaces the hardcoded icon")
+    expect("Tag line" in home and 'data-hover="A quieter line"' in home and "About this page" in home, "tagline, hover text, and description render")
+    expect("pattern-isometric-grid" in home and "pattern-animated" not in home and "#ff8800" in home and "#101820" in home, "main page theme renders")
+    expect("%23885010" in home and "%23FF8800" not in home, "main page pattern darkens the accent")
+    expect("--pattern-scale: 1.8" in home and "--pattern-intensity: 0.5" in home, "main page saves scale and intensity")
+    expect("images/menu.webp" in home and "icons/sonas.png" not in home, "main page menu button replaces the hardcoded icon")
     expect(client.get("/edit/site").status_code == 200, "main page editor is served")
     png = _tiny_png()
     menu = client.post(
@@ -303,6 +373,12 @@ def _editor_flow(tmp: Path):
             "slug": "ada",
             "fullName": "Ada North",
             "tagline": "North wind",
+            "canonicalTitle": "True Form",
+            "alternativeTitle": "",
+            "pixelatedTitle": "Pixels",
+            "taglineHover": "Still north",
+            "avatarArtist": "Rowan Vale",
+            "avatarArtistUrl": "https://example.com/rowan",
             "shortDescription": "A test sona.",
             "dateOfBirth": "2001-03-21",
             "nationality": "Swedish",
@@ -316,7 +392,28 @@ def _editor_flow(tmp: Path):
                 {"name": "Eyes", "color": "#6b4423"},
             ],
             "avatar": "ada/images/avatar.webp",
-            "theme": {"accentColor": "#88c0d0", "pattern": "dots", "patternIntensity": 0.3, "patternScale": 1},
+            "theme": {
+                "accentColor": "#88c0d0",
+                "pattern": "honeycomb-hexagons",
+                "titleColor": "#f4e1ff",
+                "bodyColor": "#fff4e8",
+                "titleFont": "nunito",
+                "bodyFont": "outfit",
+                "taglineFont": "cinzel",
+                "labelFont": "silkscreen",
+                "labelUseAccent": True,
+                "titleGlow": True,
+                "bodyGlow": False,
+                "taglineGlow": True,
+                "labelGlow": False,
+                "titleGlowStrength": 0.8,
+                "taglineGlowStrength": 0.4,
+                "titleShadow": "#221133",
+                "taglineBackline": "#112233",
+                "patternScale": 0.75,
+                "patternIntensity": 0.25,
+                "patternRotation": 37,
+            },
             "canonical": {"images": [image]},
             "alternative": {"images": []},
         },
@@ -334,9 +431,9 @@ def _editor_flow(tmp: Path):
     expect((tmp / "ada" / "images" / "avatar.webp").is_file(), "avatar moved")
     expect(not (tmp / "ada-north").exists(), "old folder gone")
     page = (tmp / "ada" / "index.html").read_text(encoding="utf-8")
-    expect("../css/site.css" in page and 'href="../"' in page, "new page links back to the site root")
+    expect("../css/site.css" in page and '"href": "../"' in page, "new page links back to the site root")
     expect("https://7eventy7.github.io/sonas/ada/" in page, "canonical uses the public url")
-    expect(not (tmp / "ada").exists(), "editor does not write a page at the site root")
+    expect((tmp / "ada" / "index.html").is_file(), "editor writes the sona page in its folder")
     expect(not (tmp / "sonas").exists(), "editor does not create a sonas page folder")
     expect("Aries" in page and "Neutral Good" in page, "regenerated page")
     expect('data-caption="Sheet"' in page, "page caption is the bare title")
@@ -347,6 +444,23 @@ def _editor_flow(tmp: Path):
     expect(">Nose<" not in page, "invalid palette colors are dropped")
     expect("ada/images/menu.webp" in page and "sidebar-fallback" not in page, "saved menu icon is on the page")
     expect("--primary: #1a1a1e" in page and "--accent: #88c0d0" in page, "accent stays separate from primary")
+    body_class = page.split('<body class="', 1)[1].split('"', 1)[0]
+    expect("--title: #f4e1ff" in page and "--body: #fff4e8" in page and "--glow-title: 0.8" in page and "--glow-tagline: 0.4" in page, "text color and glow strengths render")
+    expect("glow-title" in body_class and "glow-tagline" in body_class and "glow-body" not in body_class and "glow-label" not in body_class, "only the selected types glow")
+    expect("tagline-accent" not in body_class and "label-accent" in body_class, "the tagline keeps its own color and labels can use the accent")
+    expect("Nunito" in page and "Outfit" in page and "Cinzel" in page and "Silkscreen" in page, "chosen fonts render")
+    expect(payload["theme"]["titleFont"] == "nunito" and payload["theme"]["labelFont"] == "silkscreen", "fonts round trip")
+    expect(payload["theme"]["titleGlowStrength"] == 0.8 and payload["theme"]["taglineGlowStrength"] == 0.4 and payload["theme"]["bodyGlow"] is False, "glow settings round trip per type")
+    expect('data-hover="Still north"' in page and ">North wind<" in page, "tagline hover is stored beside the original line")
+    expect('class="avatar-credit"' in page and 'href="https://example.com/rowan"' in page and ">Rowan Vale<" in page, "avatar artist links when a url is set")
+    expect(">True Form<" in page and ">Alternative Art<" in page and ">Pixels<" in page, "gallery headings save, and a blank name keeps the original")
+    expect(payload["canonicalTitle"] == "True Form" and payload["alternativeTitle"] == "Alternative Art" and payload["pixelatedTitle"] == "Pixels", "gallery headings round trip")
+    expect('class="ref-outfit" aria-label="Next reference image" hidden' in page, "the shirt button stays hidden until a second sheet exists")
+    expect("--title-shadow: #221133" in page and "--tagline-backline: #112233" in page and "pattern-animated" not in page, "title shadow and tagline backline render")
+    expect("pattern-honeycomb-hexagons" in page and "pattern-turned" in page and "--pattern-scale: 0.75" in page and "--pattern-rotate: 37deg" in page, "scaled and rotated velobranding pattern renders")
+    expect('url("data:image' not in page and "url(&#34;data:image" in page, "pattern image stays inside the style attribute")
+    expect("%2336444B" in page and "%2388C0D0" not in page, "sona pattern artwork darkens the accent")
+    expect(payload["theme"]["patternScale"] == 0.75 and payload["theme"]["patternIntensity"] == 0.25 and payload["theme"]["patternRotation"] == 37 and payload["theme"]["titleShadow"] == "#221133" and payload["theme"]["taglineBackline"] == "#112233", "scale, intensity, rotation, shadow, and backline round trip")
     expect("#1a1625" not in page and "#100e14" not in page, "generated page has no purple base")
     expect(not (tmp / "ada-north").exists(), "old page removed")
     removed = client.delete("/api/sonas/ada")
@@ -371,8 +485,15 @@ def _tiny_png():
     return buf
 
 
+def check_font_catalog():
+    js = (generate.LOCAL_DIR / "static" / "theme.js").read_text(encoding="utf-8")
+    for font_id, _stack, _query in generate.FONTS:
+        expect(f'id: "{font_id}"' in js, f"editor lists the {font_id} font")
+
+
 def main():
     check_zodiac()
+    check_font_catalog()
     check_captions_and_rows()
     check_patterns()
     if os.environ.get("SELFCHECK_AUTHOR_SITE"):

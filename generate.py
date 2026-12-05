@@ -5,6 +5,7 @@ from __future__ import annotations
 import colorsys
 import json
 import re
+import secrets
 import shutil
 import sys
 from datetime import date, datetime
@@ -20,14 +21,68 @@ TEMPLATE_DIR = LOCAL_DIR / "templates"
 
 DEFAULT_PRIMARY = "#1a1a1e"
 DEFAULT_ACCENT = "#c983d7"
+DEFAULT_TEXT = "#ffffff"
+DEFAULT_GLOW_STRENGTH = 0.55
 PATTERNS = (
     "none",
-    "dots",
-    "grid",
-    "diagonal",
-    "hexagons",
-    "topographic",
-    "waves",
+    "alligned-dots",
+    "staggered-dots",
+    "swiss-crosses",
+    "straight-lines",
+    "dashed-lines",
+    "chevron-lines",
+    "wavy-lines",
+    "alligned-grid",
+    "nested-squares",
+    "isometric-grid",
+    "honeycomb-hexagons",
+    "overlapping-circles",
+    "outlined-rings",
+    "fishing-scales",
+)
+# id, css stack, Google font query. "current" leaves each element on its existing font.
+FONTS = (
+    ("current", "", ""),
+    ("rowdies", "'Rowdies', cursive", "Rowdies:wght@700"),
+    ("dm-sans", "'DM Sans', sans-serif", "DM+Sans:ital,wght@0,400;0,500;0,700;1,400;1,500"),
+    ("inter", "'Inter', sans-serif", "Inter:wght@400;500;600;700"),
+    ("jetbrains-mono", "'JetBrains Mono', ui-monospace, monospace", "JetBrains+Mono:wght@400;700"),
+    ("nunito", "'Nunito', sans-serif", "Nunito:wght@400;700"),
+    ("outfit", "'Outfit', sans-serif", "Outfit:wght@400;700"),
+    ("quicksand", "'Quicksand', sans-serif", "Quicksand:wght@400;700"),
+    ("comfortaa", "'Comfortaa', sans-serif", "Comfortaa:wght@400;700"),
+    ("fredoka", "'Fredoka', sans-serif", "Fredoka:wght@400;700"),
+    ("baloo-2", "'Baloo 2', cursive", "Baloo+2:wght@400;700"),
+    ("sniglet", "'Sniglet', cursive", "Sniglet:wght@400;800"),
+    ("comic-neue", "'Comic Neue', cursive", "Comic+Neue:wght@400;700"),
+    ("lilita-one", "'Lilita One', cursive", "Lilita+One"),
+    ("luckiest-guy", "'Luckiest Guy', cursive", "Luckiest+Guy"),
+    ("bungee", "'Bungee', cursive", "Bungee"),
+    ("pacifico", "'Pacifico', cursive", "Pacifico"),
+    ("lobster", "'Lobster', cursive", "Lobster"),
+    ("permanent-marker", "'Permanent Marker', cursive", "Permanent+Marker"),
+    ("space-grotesk", "'Space Grotesk', sans-serif", "Space+Grotesk:wght@400;700"),
+    ("sora", "'Sora', sans-serif", "Sora:wght@400;700"),
+    ("figtree", "'Figtree', sans-serif", "Figtree:wght@400;700"),
+    ("manrope", "'Manrope', sans-serif", "Manrope:wght@400;700"),
+    ("rubik", "'Rubik', sans-serif", "Rubik:wght@400;700"),
+    ("newsreader", "'Newsreader', serif", "Newsreader:wght@400;700"),
+    ("playfair-display", "'Playfair Display', serif", "Playfair+Display:wght@400;700"),
+    ("libre-baskerville", "'Libre Baskerville', serif", "Libre+Baskerville:wght@400;700"),
+    ("cinzel", "'Cinzel', serif", "Cinzel:wght@400;700"),
+    ("orbitron", "'Orbitron', sans-serif", "Orbitron:wght@400;700"),
+    ("silkscreen", "'Silkscreen', monospace", "Silkscreen:wght@400;700"),
+    ("press-start-2p", "'Press Start 2P', monospace", "Press+Start+2P"),
+)
+FONT_IDS = {item[0] for item in FONTS}
+FONT_STACK = {item[0]: item[1] for item in FONTS if item[1]}
+FONT_QUERY = {item[0]: item[2] for item in FONTS if item[2]}
+BASE_FONT_IDS = {"current", "inter", "rowdies", "dm-sans", "jetbrains-mono"}
+BASE_FONT_STYLESHEET = (
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700"
+    "&family=Rowdies:wght@700"
+    "&family=DM+Sans:ital,wght@0,400;0,500;1,400;1,500"
+    "&family=JetBrains+Mono:wght@400&display=swap"
 )
 ALIGN_ROWS = (
     ("Lawful Good", "Neutral Good", "Chaotic Good"),
@@ -64,6 +119,8 @@ SHORT_LIMIT = 160
 PALETTE_LIMIT = 24
 PALETTE_NAME_LIMIT = 48
 GALLERY_GROUPS = ("reference", "canonical", "alternative", "pixelated")
+EDITABLE_GALLERIES = ("canonical", "alternative", "pixelated")
+MAX_SECTIONS = 12
 NAMED_COLORS = {
     "white": "#ffffff",
     "black": "#111111",
@@ -243,6 +300,9 @@ def _env() -> Environment:
     env.globals["shades"] = theme_shades
     env.globals["quoted_caption"] = quoted_caption
     env.globals["gallery_rows"] = gallery_rows
+    env.globals["font_stylesheet"] = font_stylesheet
+    env.globals["theme_body_class"] = theme_body_class
+    env.globals["theme_body_style"] = theme_body_style
     return env
 
 
@@ -320,6 +380,95 @@ def clean_url(value: str) -> str:
 
 def clip(value: str, limit: int) -> str:
     return (value or "").strip()[:limit]
+
+
+GALLERY_TITLES = {
+    "canonicalTitle": "Canonical Art",
+    "alternativeTitle": "Alternative Art",
+    "pixelatedTitle": "Pixelated Art",
+}
+
+SECTION_NOTES = {
+    "canonical": "Truest definitive character representations.",
+    "alternative": "Different artistic character interpretations.",
+    "pixelated": "Bitmapped style character illustrations.",
+}
+
+
+def valid_gallery(value: str) -> bool:
+    """Gallery ids are short slugs. Reference is allowed; it is not an editable section."""
+    text = value or ""
+    return bool(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", text)) and len(text) <= 40
+
+
+def gallery_title(data: dict, key: str) -> str:
+    """Public gallery heading. A blank name keeps the original title."""
+    text = clip(str((data or {}).get(key) or ""), 80)
+    return text or GALLERY_TITLES[key]
+
+
+def _clean_images(items, slug: str, selfmade_artist: str, selfmade_url: str) -> list:
+    cleaned = []
+    for item in items or []:
+        image = _clean_image(item, slug, selfmade_artist, selfmade_url)
+        if image:
+            cleaned.append(image)
+    if len(cleaned) > 80:
+        raise EditorError("A gallery can hold up to 80 images.")
+    return cleaned
+
+
+def _fresh_section_id(used: set[str]) -> str:
+    while True:
+        sid = "section-" + secrets.token_hex(3)
+        if sid not in used:
+            return sid
+
+
+def normalize_sections(data, slug: str, selfmade_artist: str = "", selfmade_url: str = "") -> list:
+    """Editable galleries under the reference sheet.
+
+    Older pages stored three fixed galleries. A sections list, including an
+    empty one, is the list the editor saved.
+    """
+    data = data if isinstance(data, dict) else {}
+    raw = data.get("sections")
+    if isinstance(raw, list):
+        incoming = raw
+    else:
+        incoming = []
+        for group in EDITABLE_GALLERIES:
+            block = data.get(group) or {}
+            incoming.append({
+                "id": group,
+                "title": data.get(group + "Title"),
+                "images": block.get("images") if isinstance(block, dict) else [],
+            })
+    sections = []
+    used = set()
+    for item in incoming:
+        if len(sections) >= MAX_SECTIONS:
+            break
+        if not isinstance(item, dict):
+            continue
+        sid = str(item.get("id") or "")
+        if not valid_gallery(sid) or sid == "reference" or sid in used:
+            sid = _fresh_section_id(used)
+        used.add(sid)
+        title = clip(str(item.get("title") or ""), 80)
+        if not title:
+            title = GALLERY_TITLES.get(sid + "Title") or "New section"
+        if "note" in item:
+            note = " ".join(clip(str(item.get("note") or ""), 240).split())
+        else:
+            note = SECTION_NOTES.get(sid, "")
+        sections.append({
+            "id": sid,
+            "title": title,
+            "note": note,
+            "images": _clean_images(item.get("images") or [], slug, selfmade_artist, selfmade_url),
+        })
+    return sections
 
 
 def bare_caption(value: str) -> str:
@@ -421,26 +570,241 @@ def format_dob(iso: str) -> str:
     return f"{born.strftime('%B')} {born.day}, {born.year}"
 
 
-def default_site_theme() -> dict:
+def _font_choice(raw: dict, key: str, legacy_key: str, default: str) -> str:
+    value = str(raw.get(key) or "")
+    if value in FONT_STACK:
+        return value
+    legacy = str(raw.get(legacy_key) or "")
+    if legacy in FONT_STACK:
+        return legacy
+    return default
+
+
+def _color_choice(raw: dict, key: str, legacy_key: str, default: str = DEFAULT_TEXT) -> str:
+    return chosen_color(str(raw.get(key) or "")) or chosen_color(str(raw.get(legacy_key) or "")) or default
+
+
+def _use_accent(raw: dict, key: str) -> bool:
+    if key not in raw:
+        return True
+    return raw.get(key) is True
+
+
+def _glow_strength(raw: dict, key: str) -> float:
+    if raw.get(key) is not None:
+        return round(clamp(raw.get(key), 0, 1, DEFAULT_GLOW_STRENGTH), 3)
+    return round(clamp(raw.get("glowStrength"), 0, 1, DEFAULT_GLOW_STRENGTH), 3)
+
+
+def _encoded_color(color: str, fallback: str) -> str:
+    value = chosen_color(str(color or "")) or fallback
+    return "%23" + value[1:].upper()
+
+
+def _hex_channels(color: str, fallback: str) -> tuple[int, int, int]:
+    value = chosen_color(str(color or "")) or fallback
+    return int(value[1:3], 16), int(value[3:5], 16), int(value[5:7], 16)
+
+
+def _mix_channel(start: int, end: int, amount: float) -> int:
+    """Blend one channel. Thousandths keep Python and the editor on the same color."""
+    weight = int(round(clamp(amount, 0, 1, 1) * 1000))
+    return (start * (1000 - weight) + end * weight + 500) // 1000
+
+
+def pattern_ink(primary: str, accent: str, intensity: float) -> str:
+    """0 matches the field. 1 is the accent at full brightness."""
+    field = _hex_channels(primary, "#E5E5E5")
+    ink = _hex_channels(accent, "#000000")
+    mixed = tuple(_mix_channel(start, end, intensity) for start, end in zip(field, ink))
+    return "#{:02x}{:02x}{:02x}".format(*mixed)
+
+
+def recolor_pattern_image(tile: str, primary: str, accent: str, intensity: float = 1) -> str:
+    """Swap the tile's default field and ink for this page's theme colors."""
+    background = _encoded_color(primary, "#E5E5E5")
+    ink = _encoded_color(pattern_ink(primary, accent, intensity), "#000000")
+    return tile.replace("%23E5E5E5", "\x00bg").replace("%23000000", ink).replace("\x00bg", background)
+
+
+_TILE_CACHE: dict[str, str] | None = None
+
+
+def _parse_pattern_tiles(css: str) -> dict[str, str]:
+    tiles = {}
+    for match in re.finditer(
+        r"body\.site\.pattern-([a-z0-9-]+)::before\s*\{(.*?)\n\}",
+        css,
+        re.S,
+    ):
+        name, block = match.group(1), match.group(2)
+        tile = re.search(r"--pattern-tile:\s*(url\(\".*\"\))\s*;", block)
+        if tile:
+            tiles[name] = tile.group(1)
+    return tiles
+
+
+def pattern_tiles() -> dict[str, str]:
+    """Tile artwork from the site stylesheet.
+
+    A temporary site used by tests has no stylesheet of its own, so the last
+    real stylesheet stays available for pages rendered there.
+    """
+    global _TILE_CACHE
+    css_path = site_root() / "css" / "site.css"
+    if css_path.is_file():
+        _TILE_CACHE = _parse_pattern_tiles(css_path.read_text(encoding="utf-8"))
+    return dict(_TILE_CACHE or {})
+
+
+def pattern_scale(raw) -> float:
+    """1 is the exported tile size. Smaller packs the repeat tighter."""
+    raw = raw if isinstance(raw, dict) else {}
+    return round(clamp(raw.get("patternScale"), 0.5, 2.5, 1), 3)
+
+
+def pattern_intensity(raw) -> float:
+    """1 paints the accent as chosen. Lower values darken it toward the field."""
+    raw = raw if isinstance(raw, dict) else {}
+    return round(clamp(raw.get("patternIntensity"), 0, 1, 1), 3)
+
+
+def pattern_rotation(raw) -> int:
+    """Degrees clockwise from the tile's exported orientation. 0 leaves the pattern upright."""
+    raw = raw if isinstance(raw, dict) else {}
+    return int(round(clamp(raw.get("patternRotation"), -180, 180, 0)))
+
+
+def text_theme(raw) -> dict:
+    """Separate title, body, tagline, and label type. Missing values keep today's look."""
+    raw = raw if isinstance(raw, dict) else {}
     return {
+        "titleFont": _font_choice(raw, "titleFont", "textFont", "rowdies"),
+        "titleColor": _color_choice(raw, "titleColor", "textColor"),
+        "titleShadow": _color_choice(raw, "titleShadow", "", "#000000"),
+        "bodyFont": _font_choice(raw, "bodyFont", "textFont", "dm-sans"),
+        "bodyColor": _color_choice(raw, "bodyColor", "textColor"),
+        "taglineFont": _font_choice(raw, "taglineFont", "accentFont", "dm-sans"),
+        "taglineColor": _color_choice(raw, "taglineColor", ""),
+        "taglineBackline": _color_choice(raw, "taglineBackline", "", "#050506"),
+        "labelFont": _font_choice(raw, "labelFont", "accentFont", "jetbrains-mono"),
+        "labelColor": _color_choice(raw, "labelColor", ""),
+        "labelUseAccent": _use_accent(raw, "labelUseAccent"),
+        **_glow_theme(raw),
+    }
+
+
+def _glow_theme(raw) -> dict:
+    """One glow switch per type. Older pages stored title and body together, and tagline and labels together."""
+    raw = raw if isinstance(raw, dict) else {}
+    theme = {}
+    for role in ("title", "body", "tagline", "label"):
+        flag = role + "Glow"
+        strength = role + "GlowStrength"
+        if flag in raw:
+            theme[flag] = raw.get(flag) is True
+        elif role in ("title", "body"):
+            theme[flag] = raw.get("textGlow") is True
+        else:
+            theme[flag] = raw.get("accentGlow") is True
+        if raw.get(strength) is not None:
+            theme[strength] = round(clamp(raw.get(strength), 0, 1, DEFAULT_GLOW_STRENGTH), 3)
+        elif role in ("title", "body"):
+            theme[strength] = _glow_strength(raw, "textGlowStrength")
+        else:
+            theme[strength] = _glow_strength(raw, "accentGlowStrength")
+    return theme
+
+
+def font_stylesheet(theme: dict) -> str:
+    extras = []
+    for key in ("titleFont", "bodyFont", "taglineFont", "labelFont"):
+        font_id = (theme or {}).get(key) or ""
+        query = FONT_QUERY.get(font_id, "")
+        if not query or font_id in BASE_FONT_IDS or query in extras:
+            continue
+        extras.append(query)
+    if not extras:
+        return BASE_FONT_STYLESHEET
+    extra = "".join("&family=" + query for query in extras)
+    return BASE_FONT_STYLESHEET.replace("&display=swap", extra + "&display=swap")
+
+
+def theme_body_class(theme: dict) -> str:
+    classes = ["site", f"pattern-{theme.get('pattern') or 'none'}"]
+    if theme.get("patternRotation"):
+        classes.append("pattern-turned")
+    for role in ("title", "tagline", "body", "label"):
+        if theme.get(role + "Glow"):
+            classes.append("glow-" + role)
+    if theme.get("labelUseAccent"):
+        classes.append("label-accent")
+    return " ".join(classes)
+
+
+def theme_body_style(theme: dict) -> str:
+    parts = [
+        f"--accent: {theme['accentColor']}",
+        f"--primary: {theme['primaryColor']}",
+        f"--title: {theme['titleColor']}",
+        f"--title-shadow: {theme['titleShadow']}",
+        f"--body: {theme['bodyColor']}",
+        f"--tagline: {theme['taglineColor']}",
+        f"--tagline-backline: {theme['taglineBackline']}",
+        f"--label: {theme['labelColor']}",
+        f"--font-title-face: {FONT_STACK[theme['titleFont']]}",
+        f"--font-body-face: {FONT_STACK[theme['bodyFont']]}",
+        f"--font-tagline-face: {FONT_STACK[theme['taglineFont']]}",
+        f"--font-label-face: {FONT_STACK[theme['labelFont']]}",
+        f"--pattern-scale: {theme['patternScale']}",
+        f"--pattern-intensity: {theme['patternIntensity']}",
+        f"--pattern-rotate: {theme['patternRotation']}deg",
+        f"--glow-title: {theme['titleGlowStrength']}",
+        f"--glow-tagline: {theme['taglineGlowStrength']}",
+        f"--glow-body: {theme['bodyGlowStrength']}",
+        f"--glow-label: {theme['labelGlowStrength']}",
+    ]
+    tile = pattern_tiles().get(theme.get("pattern") or "")
+    if tile:
+        # The page template is not autoescaped, and this value sits inside a
+        # double-quoted style attribute. A raw quote would end the attribute
+        # and drop the pattern. Numeric character references survive that.
+        image = recolor_pattern_image(
+            tile,
+            theme["primaryColor"],
+            theme["accentColor"],
+            theme["patternIntensity"],
+        ).replace('"', "&#34;")
+        parts.append("--pattern-image: " + image)
+    return "; ".join(parts) + ";"
+
+
+def default_site_theme() -> dict:
+    theme = {
         "primaryColor": "#242429",
         "accentColor": "#c8c6ce",
         "pattern": "none",
-        "patternIntensity": 0.22,
         "patternScale": 1,
+        "patternIntensity": 1,
+        "patternRotation": 0,
     }
+    theme.update(text_theme({}))
+    return theme
 
 
 def normalize_site_theme(raw) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     base = default_site_theme()
-    return {
+    theme = {
         "primaryColor": chosen_color(raw.get("primaryColor") or "") or base["primaryColor"],
         "accentColor": chosen_color(raw.get("accentColor") or "") or base["accentColor"],
         "pattern": raw.get("pattern") if raw.get("pattern") in PATTERNS else base["pattern"],
-        "patternIntensity": round(clamp(raw.get("patternIntensity"), 0, 1, base["patternIntensity"]), 3),
-        "patternScale": round(clamp(raw.get("patternScale"), 0.5, 2.5, base["patternScale"]), 3),
+        "patternScale": pattern_scale(raw),
+        "patternIntensity": pattern_intensity(raw),
+        "patternRotation": pattern_rotation(raw),
     }
+    theme.update(text_theme(raw))
+    return theme
 
 
 def clean_site_menu_icon(value) -> str:
@@ -454,6 +818,7 @@ def default_site() -> dict:
     return {
         "title": "My Fursonas",
         "tagline": "A collection of all my original characters!",
+        "taglineHover": "",
         "description": "",
         "menuIcon": "",
         "theme": default_site_theme(),
@@ -474,6 +839,7 @@ def load_site() -> dict:
     site["title"] = clip(data.get("title") or site["title"], 80) or "My Fursonas"
     if "tagline" in data:
         site["tagline"] = clip(data.get("tagline") or "", 180)
+        site["taglineHover"] = clip(data.get("taglineHover") or "", 180)
         site["description"] = clip(data.get("description") or "", 1000)
     else:
         # Older site.json held the tagline text in description.
@@ -551,17 +917,20 @@ def normalize_sona(data: dict, slug: str, site: dict | None = None) -> dict:
     alignment = clip(data.get("alignment") or "", 40)
     if alignment not in ALIGN_SHORT:
         alignment = ""
-    images_out = {}
-    for group in GALLERY_GROUPS:
-        incoming = ((data.get(group) or {}).get("images") or [])
-        cleaned = []
-        for item in incoming:
-            image = _clean_image(item, slug, selfmade_artist, selfmade_url)
-            if image:
-                cleaned.append(image)
-        if len(cleaned) > 80:
-            raise EditorError("A gallery can hold up to 80 images.")
-        images_out[group] = {"images": cleaned}
+    reference_block = data.get("reference") if isinstance(data.get("reference"), dict) else {}
+    reference_title = clip(str(reference_block.get("title") or ""), 80) or "Reference Sheet(s)"
+    if "note" in reference_block:
+        reference_note = " ".join(clip(str(reference_block.get("note") or ""), 240).split())
+    else:
+        reference_note = ""
+    reference_images = _clean_images(
+        reference_block.get("images") or [],
+        slug,
+        selfmade_artist,
+        selfmade_url,
+    )
+    sections = normalize_sections(data, slug, selfmade_artist, selfmade_url)
+    by_section = {section["id"]: section for section in sections}
     avatar = clip(normalize_image_path(str(data.get("avatar") or ""), slug), 240)
     prefix = image_prefix(slug)
     if not avatar.startswith(prefix) or ".." in avatar:
@@ -584,6 +953,7 @@ def normalize_sona(data: dict, slug: str, site: dict | None = None) -> dict:
     return {
         "slug": slug,
         "fullName": full,
+        "visibility": sona_visibility(data),
         "pronunciation": clip(data.get("pronunciation") or "", SHORT_LIMIT),
         "dateOfBirth": parse_dob(data.get("dateOfBirth") or ""),
         "nationality": clip(data.get("nationality") or "", SHORT_LIMIT),
@@ -596,25 +966,34 @@ def normalize_sona(data: dict, slug: str, site: dict | None = None) -> dict:
         "personalityType": clip(data.get("personalityType") or "", SHORT_LIMIT),
         "temperament": clip(data.get("temperament") or "", SHORT_LIMIT),
         "tagline": clip(data.get("tagline") or "", 180),
+        "taglineHover": clip(data.get("taglineHover") or "", 180),
+        "avatarArtist": clip(data.get("avatarArtist") or "", 120).replace("\n", " "),
+        "avatarArtistUrl": clean_url(data.get("avatarArtistUrl") or ""),
         "alignment": alignment,
         "religion": clip(data.get("religion") or "", SHORT_LIMIT),
         "height": clip(data.get("height") or "", 40),
         "weight": clip(data.get("weight") or "", 40),
         "shortDescription": clip(data.get("shortDescription") or "", LONG_LIMIT),
         "speech": clip(data.get("speech") or "", 120).replace("\n", " "),
+        "canonicalTitle": by_section["canonical"]["title"] if "canonical" in by_section else GALLERY_TITLES["canonicalTitle"],
+        "alternativeTitle": by_section["alternative"]["title"] if "alternative" in by_section else GALLERY_TITLES["alternativeTitle"],
+        "pixelatedTitle": by_section["pixelated"]["title"] if "pixelated" in by_section else GALLERY_TITLES["pixelatedTitle"],
         "avatar": avatar,
         "menuIcon": menu_icon,
         "theme": {
             "primaryColor": chosen_color(theme.get("primaryColor") or "") or DEFAULT_PRIMARY,
             "accentColor": normalize_color(theme.get("accentColor") or ""),
             "pattern": pattern,
-            "patternIntensity": round(clamp(theme.get("patternIntensity"), 0, 1, 0.22), 3),
-            "patternScale": round(clamp(theme.get("patternScale"), 0.5, 2.5, 1), 3),
+            "patternScale": pattern_scale(theme),
+            "patternIntensity": pattern_intensity(theme),
+            "patternRotation": pattern_rotation(theme),
+            **text_theme(theme),
         },
-        "reference": images_out["reference"],
-        "canonical": images_out["canonical"],
-        "alternative": images_out["alternative"],
-        "pixelated": images_out["pixelated"],
+        "reference": {"title": reference_title, "note": reference_note, "images": reference_images},
+        "canonical": {"images": by_section["canonical"]["images"] if "canonical" in by_section else []},
+        "alternative": {"images": by_section["alternative"]["images"] if "alternative" in by_section else []},
+        "pixelated": {"images": by_section["pixelated"]["images"] if "pixelated" in by_section else []},
+        "sections": sections,
     }
 
 
@@ -643,13 +1022,21 @@ def _file_exists(rel: str) -> bool:
     return path.is_file() and (path == root or root in path.parents)
 
 
+def _kept_images(images: list) -> list:
+    return [
+        image for image in images
+        if _file_exists(image["file"]) and _file_exists(image["thumb"])
+    ]
+
+
 def drop_missing_images(sona: dict) -> dict:
-    for group in GALLERY_GROUPS:
-        kept = []
-        for image in sona[group]["images"]:
-            if _file_exists(image["file"]) and _file_exists(image["thumb"]):
-                kept.append(image)
-        sona[group]["images"] = kept
+    sona["reference"]["images"] = _kept_images(sona["reference"]["images"])
+    for section in sona.get("sections") or []:
+        section["images"] = _kept_images(section.get("images") or [])
+    by_section = {section["id"]: section for section in sona.get("sections") or []}
+    for group in EDITABLE_GALLERIES:
+        section = by_section.get(group)
+        sona[group]["images"] = list(section["images"]) if section else []
     return sona
 
 
@@ -664,10 +1051,9 @@ def cleanup_unused_images(sona: dict) -> None:
     menu_name = Path(sona["menuIcon"]).name if sona.get("menuIcon") else ""
     if menu_name:
         keep.add(menu_name)
-    for group in GALLERY_GROUPS:
-        for image in sona[group]["images"]:
-            keep.add(Path(image["file"]).name)
-            keep.add(Path(image["thumb"]).name)
+    for image in _sona_images(sona):
+        keep.add(Path(image["file"]).name)
+        keep.add(Path(image["thumb"]).name)
     for child in folder.iterdir():
         if child.is_file() and child.name not in keep:
             child.unlink()
@@ -684,12 +1070,42 @@ def rewrite_slug_paths(data: dict, old: str, new: str) -> dict:
 
     data["avatar"] = swap(data.get("avatar") or "")
     data["menuIcon"] = swap(data.get("menuIcon") or "")
-    for group in GALLERY_GROUPS:
-        for image in (data.get(group) or {}).get("images") or []:
+
+    def swap_images(images) -> None:
+        for image in images or []:
             if isinstance(image, dict):
                 image["file"] = swap(image.get("file") or "")
                 image["thumb"] = swap(image.get("thumb") or "")
+
+    for group in GALLERY_GROUPS:
+        swap_images((data.get(group) or {}).get("images") if isinstance(data.get(group), dict) else [])
+    for section in data.get("sections") or []:
+        if isinstance(section, dict):
+            swap_images(section.get("images"))
     return data
+
+
+def _sona_images(sona: dict):
+    for image in (sona.get("reference") or {}).get("images") or []:
+        yield image
+    for section in sona.get("sections") or []:
+        for image in section.get("images") or []:
+            yield image
+    for group in EDITABLE_GALLERIES:
+        for image in (sona.get(group) or {}).get("images") or []:
+            yield image
+
+
+def sona_visibility(data: dict | None) -> str:
+    """Public unless the sona was saved as private. Older files have no field."""
+    raw = (data or {}).get("visibility")
+    if raw is None and isinstance(data, dict) and "public" in data:
+        raw = "public" if data.get("public") else "private"
+    return "private" if str(raw or "public").strip().lower() == "private" else "public"
+
+
+def is_listed(item: dict | None) -> bool:
+    return sona_visibility(item) == "public"
 
 
 def edge_nav(sonas: list[dict], *, current: str = "", root: str = "", on_character: bool = False, menu_icon: str = "", home_label: str = "", home_url: str = "") -> list[dict]:
@@ -715,6 +1131,8 @@ def edge_nav(sonas: list[dict], *, current: str = "", root: str = "", on_charact
         }
     ]
     for item in sonas:
+        if not is_listed(item):
+            continue
         fursonas.append(
             {
                 "id": item["slug"],
@@ -825,7 +1243,8 @@ def render_all() -> None:
     env = _env()
     index_template = env.get_template("index.html.j2")
     sona_template = env.get_template("sona.html.j2")
-    roster = _roster(sonas)
+    listed = [item for item in sonas if is_listed(item)]
+    roster = _roster(listed)
     for sona in sonas:
         _write_og(sona)
         vitals = _vitals(sona)
@@ -848,7 +1267,7 @@ def render_all() -> None:
     )
     index_html = index_template.render(
         site=site,
-        sonas=sonas,
+        sonas=listed,
         edge=edge_nav(roster, current="", root="", menu_icon=site["menuIcon"], home_label=site["selfmadeArtist"], home_url=site["selfmadeUrl"]),
         root="",
         is_index=True,
@@ -903,8 +1322,6 @@ def create_sona(full_name: str, slug: str | None = None) -> dict:
             "theme": {
                 "accentColor": DEFAULT_ACCENT,
                 "pattern": "none",
-                "patternIntensity": 0.22,
-                "patternScale": 1,
             },
         },
         slug,
@@ -1038,6 +1455,7 @@ def update_main_page(payload: dict) -> dict:
         raise EditorError("The page needs a title.")
     site["title"] = title
     site["tagline"] = clip(payload.get("tagline") or "", 180)
+    site["taglineHover"] = clip(payload.get("taglineHover") or "", 180)
     if "description" in payload:
         site["description"] = clip(payload.get("description") or "", 1000)
     site["theme"] = normalize_site_theme(payload.get("theme"))
@@ -1062,6 +1480,7 @@ def public_site(site: dict) -> dict:
     return {
         "title": site["title"],
         "tagline": site["tagline"],
+        "taglineHover": site.get("taglineHover", ""),
         "description": site["description"],
         "menuIcon": site.get("menuIcon", ""),
         "theme": dict(site["theme"]),

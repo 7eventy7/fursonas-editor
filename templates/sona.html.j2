@@ -10,9 +10,11 @@
 {% set og_image = site.baseUrl ~ "/" ~ sona.slug ~ "/images/og.jpg?v=" ~ asset_v( sona.slug ~ "/images/og.jpg") %}
 {% set og_image_alt = name %}
 {% set theme_color = sona.theme.primaryColor %}
+{% set fonts_href = font_stylesheet(sona.theme) %}
+{% set noindex = sona.visibility == "private" %}
 {% include "partials/head.html.j2" %}
 </head>
-<body class="site pattern-{{ sona.theme.pattern }}" style="--accent: {{ sona.theme.accentColor }}; --primary: {{ sona.theme.primaryColor }}; --pattern-intensity: {{ sona.theme.patternIntensity }}; --pattern-scale: {{ sona.theme.patternScale }};">
+<body class="{{ theme_body_class(sona.theme) }}" style="{{ theme_body_style(sona.theme) }}">
   <a class="skip" href="#content">Skip to content</a>
   {% include "partials/edge.html.j2" %}
   <div class="page">
@@ -22,21 +24,26 @@
           <div class="stage">
             <div class="lead">
               <header class="intro">
-                <div class="hero-avatar-wrap avatar-slot">
-                  {% if sona.avatar %}
-                  <img class="hero-avatar" src="{{ root }}{{ sona.avatar }}?v={{ asset_v(sona.avatar) }}" alt="" width="512" height="512" fetchpriority="high" decoding="async">
-                  {% else %}
-                  <span class="ph ph-circle" aria-hidden="true"></span>
+                <div class="hero-portrait">
+                  <div class="hero-avatar-wrap avatar-slot">
+                    {% if sona.avatar %}
+                    <img class="hero-avatar" src="{{ root }}{{ sona.avatar }}?v={{ asset_v(sona.avatar) }}" alt="" width="512" height="512" fetchpriority="high" decoding="async">
+                    {% else %}
+                    <span class="ph ph-circle" aria-hidden="true"></span>
+                    {% endif %}
+                    {% if sona.speech %}<p class="speech">{{ sona.speech }}</p>{% endif %}
+                  </div>
+                  {% if sona.avatarArtist %}
+                  <p class="avatar-credit">{% if sona.avatarArtistUrl %}<a href="{{ sona.avatarArtistUrl }}" rel="noopener noreferrer">{{ sona.avatarArtist }}</a>{% else %}{{ sona.avatarArtist }}{% endif %}</p>
                   {% endif %}
-                  {% if sona.speech %}<p class="speech">{{ sona.speech }}</p>{% endif %}
                 </div>
                 <div class="intro-copy">
                   <div class="name-lockup">
                     <h1>{{ called }}</h1>
                     {% if sona.menuIcon %}
-                    <img class="name-mark" src="{{ root }}{{ sona.menuIcon }}?v={{ asset_v(sona.menuIcon) }}" alt="">
+                    <span class="name-mark" style="--mark: url('{{ root }}{{ sona.menuIcon }}?v={{ asset_v(sona.menuIcon) }}')" role="img"><span class="name-mark-shape"></span></span>
                     {% endif %}
-                    {% if sona.tagline %}<p class="tagline"><span>{{ sona.tagline }}</span></p>{% endif %}
+                    {% if sona.tagline %}<p class="tagline"{% if sona.taglineHover %} data-hover="{{ sona.taglineHover }}"{% endif %}><span>{{ sona.tagline }}</span></p>{% endif %}
                   </div>
                   {% if sona.shortDescription %}
                   <p class="short-description">{{ sona.shortDescription }}</p>
@@ -44,7 +51,8 @@
                 </div>
               </header>
             </div>
-            <section class="ref-block" aria-label="Reference sheet">
+            <section class="ref-block" aria-label="{{ sona.reference.title or 'Reference sheet' }}">
+              {% if sona.reference.note %}<p class="gallery-note">{{ sona.reference.note }}</p>{% endif %}
               <div class="ref-carousel">
                 <div class="ref-stage">
                   <button type="button" class="ref-outfit" aria-label="Next reference image"{% if sona.reference.images|length < 2 %} hidden{% endif %}>
@@ -190,65 +198,27 @@
             </div>
             {%- endmacro %}
 
-            <section class="gallery" aria-labelledby="canonical-heading">
-              <h2 id="canonical-heading">Canonical Art</h2>
-              <p class="gallery-note">Truest definitive character representations.</p>
-              {% if sona.canonical.images %}
+            {% for section in sona.sections %}
+            <section class="gallery" aria-labelledby="gallery-{{ section.id }}">
+              <h2 id="gallery-{{ section.id }}">{{ section.title }}</h2>
+              {% if section.note %}<p class="gallery-note">{{ section.note }}</p>{% endif %}
+              {% if section.images %}
               <div class="mosaic">
                 {% set ns = namespace(i=0) %}
-                {% for row in gallery_rows(sona.canonical.images) %}
+                {% for row in gallery_rows(section.images) %}
                 <div class="mosaic-row">
                   {% for img in row %}
-                  {{ frame(img, "canonical", root, called, asset_v, ns.i) }}
+                  {{ frame(img, section.id, root, called, asset_v, ns.i) }}
                   {% set ns.i = ns.i + 1 %}
                   {% endfor %}
                 </div>
                 {% endfor %}
               </div>
               {% else %}
-              <div class="ph ph-gallery" role="img" aria-label="No canonical art yet"></div>
+              <div class="ph ph-gallery" role="img" aria-label="No art in {{ section.title }} yet"></div>
               {% endif %}
             </section>
-
-            <section class="gallery" aria-labelledby="alternative-heading">
-              <h2 id="alternative-heading">Alternative Art</h2>
-              <p class="gallery-note">Different artistic character interpretations.</p>
-              {% if sona.alternative.images %}
-              <div class="mosaic">
-                {% set ns = namespace(i=0) %}
-                {% for row in gallery_rows(sona.alternative.images) %}
-                <div class="mosaic-row">
-                  {% for img in row %}
-                  {{ frame(img, "alternative", root, called, asset_v, ns.i) }}
-                  {% set ns.i = ns.i + 1 %}
-                  {% endfor %}
-                </div>
-                {% endfor %}
-              </div>
-              {% else %}
-              <div class="ph ph-gallery" role="img" aria-label="No alternative art yet"></div>
-              {% endif %}
-            </section>
-
-            <section class="gallery" aria-labelledby="pixelated-heading">
-              <h2 id="pixelated-heading">Pixelated Art</h2>
-              <p class="gallery-note">Bitmapped style character illustrations.</p>
-              {% if sona.pixelated.images %}
-              <div class="mosaic">
-                {% set ns = namespace(i=0) %}
-                {% for row in gallery_rows(sona.pixelated.images) %}
-                <div class="mosaic-row">
-                  {% for img in row %}
-                  {{ frame(img, "pixelated", root, called, asset_v, ns.i) }}
-                  {% set ns.i = ns.i + 1 %}
-                  {% endfor %}
-                </div>
-                {% endfor %}
-              </div>
-              {% else %}
-              <div class="ph ph-gallery" role="img" aria-label="No pixelated art yet"></div>
-              {% endif %}
-            </section>
+            {% endfor %}
           </div>
         </article>
       </main>

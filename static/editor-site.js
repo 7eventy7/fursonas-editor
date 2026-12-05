@@ -2,6 +2,12 @@
   const $ = (sel) => document.querySelector(sel);
   const state = { site: null, dirty: false };
 
+  PageTheme.fillSelects();
+  PageTheme.bind(() => {
+    updateSwatch();
+    markDirty();
+  });
+
   async function api(url, options) {
     const response = await fetch(url, options);
     let data = {};
@@ -37,11 +43,15 @@
     list.innerHTML = "";
     cards.forEach((card) => {
       const item = document.createElement("li");
-      item.className = "sona-item";
+      const priv = card.visibility === "private";
+      item.className = "sona-item" + (priv ? " is-private" : " is-public");
       item.innerHTML = `
         <span class="grip" aria-hidden="true">⋮⋮</span>
         <a class="sona-select" href="/edit?sona=${encodeURIComponent(card.slug)}">
-          <img src="/${esc(card.avatar)}" alt="">
+          <span class="sona-face">
+            <img src="/${esc(card.avatar)}" alt="">
+            <em class="vis-flag">${priv ? "Private" : "Public"}</em>
+          </span>
           <span><strong>${esc(card.fullName)}</strong><small>${esc(card.slug)}</small></span>
         </a>`;
       list.appendChild(item);
@@ -51,12 +61,13 @@
   function fill(site) {
     $("#title").value = site.title || "";
     $("#tagline").value = site.tagline || "";
+    $("#taglineHover").value = site.taglineHover || "";
     const theme = site.theme;
     $("#primary-color").value = theme.primaryColor;
     $("#accent-color").value = theme.accentColor;
-    $("#pattern").value = theme.pattern;
-    $("#pattern-intensity").value = theme.patternIntensity;
-    $("#pattern-scale").value = theme.patternScale;
+    PageTheme.write(theme);
+    const pattern = theme.pattern || "none";
+    $("#pattern").value = Array.from($("#pattern").options).some((option) => option.value === pattern) ? pattern : "none";
     showMenu(site.menuIcon);
     updateSwatch();
   }
@@ -65,21 +76,20 @@
     return {
       title: $("#title").value,
       tagline: $("#tagline").value,
+      taglineHover: $("#taglineHover").value,
       theme: {
         primaryColor: $("#primary-color").value,
         accentColor: $("#accent-color").value,
         pattern: $("#pattern").value,
-        patternIntensity: Number($("#pattern-intensity").value),
-        patternScale: Number($("#pattern-scale").value)
+        ...PageTheme.read()
       }
     };
   }
 
   function updateSwatch() {
-    $("#intensity-out").textContent = Math.round(Number($("#pattern-intensity").value) * 100) + "%";
-    $("#scale-out").textContent = Number($("#pattern-scale").value).toFixed(2) + "×";
     $("#primary-hex").value = $("#primary-color").value;
     $("#accent-hex").value = $("#accent-color").value;
+    PageTheme.syncOutputs();
     paintPreview();
   }
 
@@ -87,11 +97,12 @@
     const doc = $("#preview").contentDocument;
     const body = doc && doc.body;
     if (!body || !body.classList.contains("site")) return;
-    body.style.setProperty("--primary", $("#primary-color").value);
-    body.style.setProperty("--accent", $("#accent-color").value);
-    body.style.setProperty("--pattern-intensity", $("#pattern-intensity").value);
-    body.style.setProperty("--pattern-scale", $("#pattern-scale").value);
-    body.className = "site pattern-" + $("#pattern").value;
+    PageTheme.apply(body, {
+      primaryColor: $("#primary-color").value,
+      accentColor: $("#accent-color").value,
+      pattern: $("#pattern").value,
+      ...PageTheme.read()
+    });
     const h1 = doc.querySelector(".name-lockup h1");
     if (h1) h1.textContent = $("#title").value;
     doc.title = $("#title").value;
@@ -104,10 +115,7 @@
   $("#preview").addEventListener("load", paintPreview);
 
   $("#main-form").addEventListener("input", (event) => {
-    if (event.target.id === "pattern" && $("#pattern").value !== "none" && Number($("#pattern-intensity").value) === 0) {
-      $("#pattern-intensity").value = "0.22";
-    }
-    if (["primary-color", "accent-color", "pattern", "pattern-intensity", "pattern-scale", "title"].includes(event.target.id)) {
+    if (event.target.closest(".theme-panel") || event.target.id === "title") {
       updateSwatch();
     }
     markDirty();

@@ -16,25 +16,217 @@
     <aside class="ed-side">
       <a class="main-entry" href="/edit/site"><span class="lock" aria-hidden="true">⌂</span><span>Main Page</span></a>
       <div class="ed-brand">
-        <p class="ed-kicker">Local only</p>
         <h1>Fursonas</h1>
-        <p class="ed-note">Saves files on this machine. Nothing here commits or publishes.</p>
       </div>
       <ul id="sona-list" class="sona-list" aria-label="Sona order"></ul>
+      <div class="ed-local">
+        <p class="ed-kicker">Local only</p>
+        <p class="ed-note">Saves files on this machine. Nothing here commits or publishes.</p>
+      </div>
       <div class="side-actions">
         <button type="button" id="new-open" class="btn primary">New sona</button>
         <button type="button" id="site-open" class="btn">Site settings</button>
       </div>
+      <p class="ed-version"><span>v1.2.0</span><span aria-hidden="true">—</span><button type="button" class="credits-open" id="credits-open">Credits</button></p>
     </aside>
 
     <section class="ed-main" aria-label="Sona editor">
       <p id="empty-state" class="empty-copy" hidden>Create a sona to start the gallery.</p>
       <form id="sona-form" autocomplete="off" hidden>
         <div class="form-head">
-          <h2 id="form-title">Sona</h2>
+          <div class="form-title-row">
+            <div class="form-title-name">
+              <h2 id="form-title">Sona</h2>
+              <div class="vis-switch" id="vis-switch" role="group" aria-label="Page visibility">
+                <button type="button" id="vis-public" aria-pressed="true">Public</button>
+                <button type="button" id="vis-private" aria-pressed="false">Private</button>
+              </div>
+            </div>
+            <div class="fold-actions">
+              <button type="button" id="folds-expand" class="btn">Expand all</button>
+              <button type="button" id="folds-collapse" class="btn">Collapse all</button>
+            </div>
+          </div>
           <p id="public-path" class="path-line"></p>
         </div>
 
+        <details class="fold theme-panel" open>
+          <summary>Theme</summary>
+          <div class="theme-stack">
+            <div class="form-grid">
+              <label class="color-field">Primary
+                <span class="color-inputs">
+                  <input type="color" id="primary-color" value="#1a1a1e">
+                  <input type="text" id="primary-hex" maxlength="7" spellcheck="false" value="#1a1a1e" data-hex-for="primary-color">
+                </span>
+              </label>
+              <label class="color-field">Accent
+                <span class="color-inputs">
+                  <input type="color" id="accent-color" value="#c983d7">
+                  <input type="text" id="accent-hex" maxlength="7" spellcheck="false" value="#c983d7" data-hex-for="accent-color">
+                </span>
+              </label>
+              <p class="hint wide">Primary is the page color. Accent is the highlight on edges, and the color used when a type is set to the accent.</p>
+            </div>
+
+            <p class="theme-kicker">Background</p>
+            <div class="bg-panel">
+              <label class="wide">Pattern
+                <select id="pattern">
+                  <option value="none">None</option>
+                  <option value="alligned-dots">Alligned Dots</option>
+                  <option value="staggered-dots">Staggered Dots</option>
+                  <option value="swiss-crosses">Swiss Crosses</option>
+                  <option value="straight-lines">Straight Lines</option>
+                  <option value="dashed-lines">Dashed Lines</option>
+                  <option value="chevron-lines">Chevron Lines</option>
+                  <option value="wavy-lines">Wavy Lines</option>
+                  <option value="alligned-grid">Alligned Grid</option>
+                  <option value="nested-squares">Nested Squares</option>
+                  <option value="isometric-grid">Isometric Grid</option>
+                  <option value="honeycomb-hexagons">Honeycomb Hexagons</option>
+                  <option value="overlapping-circles">Overlapping Circles</option>
+                  <option value="outlined-rings">Outlined Rings</option>
+                  <option value="fishing-scales">Fishing Scales</option>
+                </select>
+              </label>
+              <div class="pattern-sliders">
+                <label>Scale
+                  <span class="slider-line">
+                    <input type="range" id="pattern-scale" min="0.5" max="2.5" step="0.01" value="1" aria-label="Pattern scale">
+                    <output id="scale-out">1.00×</output>
+                  </span>
+                </label>
+                <label>Intensity
+                  <span class="slider-line">
+                    <input type="range" id="pattern-intensity" min="0" max="1" step="0.01" value="1" aria-label="Pattern intensity">
+                    <output id="intensity-out">100%</output>
+                  </span>
+                </label>
+                <label class="wide-slider">Rotation
+                  <span class="slider-line">
+                    <input type="range" id="pattern-rotate" min="-180" max="180" step="1" value="0" aria-label="Pattern rotation">
+                    <output id="rotate-out">0°</output>
+                  </span>
+                </label>
+              </div>
+            </div>
+
+            <p class="theme-kicker">Type</p>
+            <div class="type-grid">
+              <article class="type-card">
+                <h3>Title</h3>
+                <label>Font <select id="title-font"></select></label>
+                <label class="color-field">Color
+                  <span class="color-inputs">
+                    <input type="color" id="title-color" value="#ffffff">
+                    <input type="text" id="title-hex" maxlength="7" spellcheck="false" value="#ffffff" data-hex-for="title-color">
+                  </span>
+                </label>
+                <label class="color-field">Shadow
+                  <span class="color-inputs">
+                    <input type="color" id="title-shadow-color" value="#000000">
+                    <input type="text" id="title-shadow-hex" maxlength="7" spellcheck="false" value="#000000" data-hex-for="title-shadow-color">
+                  </span>
+                </label>
+                <div class="stack-label">Glow
+                  <div class="seg" role="group" aria-label="Title glow">
+                    <button type="button" class="btn" id="title-glow-on" aria-pressed="false">Glow</button>
+                    <button type="button" class="btn" id="title-glow-off" aria-pressed="true">No glow</button>
+                  </div>
+                </div>
+                <label>Strength
+                  <span class="slider-line">
+                    <input type="range" id="title-glow-strength" min="0" max="1" step="0.01" value="0.55" disabled>
+                    <output id="title-glow-out">55%</output>
+                  </span>
+                </label>
+                <p class="hint">The name, the menu button beside it, and the shadow under both.</p>
+              </article>
+              <article class="type-card">
+                <h3>Tagline</h3>
+                <label>Font <select id="tagline-font"></select></label>
+                <label class="color-field">Color
+                  <span class="color-inputs">
+                    <input type="color" id="tagline-color" value="#ffffff">
+                    <input type="text" id="tagline-hex" maxlength="7" spellcheck="false" value="#ffffff" data-hex-for="tagline-color">
+                  </span>
+                </label>
+                <label class="color-field">Backline
+                  <span class="color-inputs">
+                    <input type="color" id="tagline-backline-color" value="#050506" data-always-on>
+                    <input type="text" id="tagline-backline-hex" maxlength="7" spellcheck="false" value="#050506" data-hex-for="tagline-backline-color" data-always-on>
+                  </span>
+                </label>
+                <div class="stack-label">Glow
+                  <div class="seg" role="group" aria-label="Tagline glow">
+                    <button type="button" class="btn" id="tagline-glow-on" aria-pressed="false">Glow</button>
+                    <button type="button" class="btn" id="tagline-glow-off" aria-pressed="true">No glow</button>
+                  </div>
+                </div>
+                <label>Strength
+                  <span class="slider-line">
+                    <input type="range" id="tagline-glow-strength" min="0" max="1" step="0.01" value="0.55" disabled>
+                    <output id="tagline-glow-out">55%</output>
+                  </span>
+                </label>
+                <p class="hint">The line under the name, and the species line on cards.</p>
+              </article>
+              <article class="type-card">
+                <h3>Body</h3>
+                <label>Font <select id="body-font"></select></label>
+                <label class="color-field">Color
+                  <span class="color-inputs">
+                    <input type="color" id="body-color" value="#ffffff">
+                    <input type="text" id="body-hex" maxlength="7" spellcheck="false" value="#ffffff" data-hex-for="body-color">
+                  </span>
+                </label>
+                <div class="stack-label">Glow
+                  <div class="seg" role="group" aria-label="Body glow">
+                    <button type="button" class="btn" id="body-glow-on" aria-pressed="false">Glow</button>
+                    <button type="button" class="btn" id="body-glow-off" aria-pressed="true">No glow</button>
+                  </div>
+                </div>
+                <label>Strength
+                  <span class="slider-line">
+                    <input type="range" id="body-glow-strength" min="0" max="1" step="0.01" value="0.55" disabled>
+                    <output id="body-glow-out">55%</output>
+                  </span>
+                </label>
+                <p class="hint">Descriptions, biography values, and gallery notes.</p>
+              </article>
+              <article class="type-card">
+                <h3>Labels</h3>
+                <label>Font <select id="label-font"></select></label>
+                <label class="check"><input type="checkbox" id="label-accent" data-theme-accent checked> Use accent color?</label>
+                <label class="color-field">Color
+                  <span class="color-inputs">
+                    <input type="color" id="label-color" value="#ffffff">
+                    <input type="text" id="label-hex" maxlength="7" spellcheck="false" value="#ffffff" data-hex-for="label-color">
+                  </span>
+                </label>
+                <div class="stack-label">Glow
+                  <div class="seg" role="group" aria-label="Labels glow">
+                    <button type="button" class="btn" id="label-glow-on" aria-pressed="false">Glow</button>
+                    <button type="button" class="btn" id="label-glow-off" aria-pressed="true">No glow</button>
+                  </div>
+                </div>
+                <label>Strength
+                  <span class="slider-line">
+                    <input type="range" id="label-glow-strength" min="0" max="1" step="0.01" value="0.55" disabled>
+                    <output id="label-glow-out">55%</output>
+                  </span>
+                </label>
+                <p class="hint">Small headings such as Details, Species, and stat names.</p>
+              </article>
+            </div>
+            <p class="hint">Glow follows that type’s color. Strength is available only while Glow is selected.</p>
+
+          </div>
+        </details>
+
+        <details class="fold" open>
+          <summary>Sona</summary>
         <fieldset>
           <legend>Name</legend>
           <div class="form-grid">
@@ -43,32 +235,12 @@
               <input name="slug" id="slug" required maxlength="60" pattern="[a-z0-9]+(-[a-z0-9]+)*" spellcheck="false">
             </label>
             <label class="wide">Tagline <input name="tagline" id="tagline" maxlength="180"></label>
+            <label class="wide">Tagline Hover <input name="taglineHover" id="taglineHover" maxlength="180"></label>
+            <p class="hint wide">Hover text replaces the tagline while the pointer is over it. Leave it blank to keep the tagline still.</p>
             <label class="wide">Short description
               <textarea name="shortDescription" id="shortDescription" rows="5" maxlength="4000"></textarea>
             </label>
           </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Avatar</legend>
-          <div class="avatar-row">
-            <img id="avatar-preview" alt="" width="96" height="96">
-            <div>
-              <button type="button" id="avatar-change" class="btn">Change avatar</button>
-              <p class="hint">Kept as a transparent WebP, so art with no background stays clear.</p>
-            </div>
-          </div>
-          <div class="avatar-row menu-row">
-            <img id="menu-preview" alt="" width="64" height="64">
-            <div>
-              <button type="button" id="menu-change" class="btn">Menu button</button>
-              <p class="hint">Picture for this sona’s side button. Transparent images work.</p>
-            </div>
-          </div>
-          <label class="wide">Speech
-            <input name="speech" id="speech" maxlength="120" placeholder="A short line from this character">
-          </label>
-          <p class="hint">Shown in a little bubble for 3 seconds when the avatar is hovered.</p>
         </fieldset>
 
         <fieldset>
@@ -113,73 +285,42 @@
           <div id="palette-list" class="palette-list"></div>
           <button type="button" id="palette-add" class="btn">Add color</button>
         </fieldset>
+        </details>
 
+        <details class="fold" open>
+          <summary>Images</summary>
         <fieldset>
-          <legend>Theme</legend>
-          <div class="form-grid">
-            <label class="color-field">Primary
-              <span class="color-inputs">
-                <input type="color" id="primary-color" value="#1a1a1e">
-                <input type="text" id="primary-hex" maxlength="7" spellcheck="false" value="#1a1a1e">
-              </span>
-            </label>
-            <label class="color-field">Accent
-              <span class="color-inputs">
-                <input type="color" id="accent-color" value="#c983d7">
-                <input type="text" id="accent-hex" maxlength="7" spellcheck="false" value="#c983d7">
-              </span>
-            </label>
-            <p class="hint wide">Primary is the page color, including dark colors. Accent is the bright highlight.</p>
-            <label>Pattern
-              <select id="pattern">
-                <option value="none">None</option>
-                <option value="dots">Dots</option>
-                <option value="grid">Grid</option>
-                <option value="diagonal">Diagonal lines</option>
-                <option value="hexagons">Hexagons</option>
-                <option value="topographic">Topographic lines</option>
-                <option value="waves">Waves</option>
-              </select>
-            </label>
-            <label>Intensity
-              <span class="slider-line">
-                <input type="range" id="pattern-intensity" min="0" max="1" step="0.01" value="0.22">
-                <output id="intensity-out">22%</output>
-              </span>
-            </label>
-            <label>Scale
-              <span class="slider-line">
-                <input type="range" id="pattern-scale" min="0.5" max="2.5" step="0.01" value="1">
-                <output id="scale-out">1.00×</output>
-              </span>
-            </label>
+          <legend>Avatar</legend>
+          <div class="avatar-row">
+            <img id="avatar-preview" alt="" width="96" height="96">
+            <div>
+              <button type="button" id="avatar-change" class="btn">Change avatar</button>
+              <p class="hint">Kept as a transparent WebP, so art with no background stays clear.</p>
+            </div>
           </div>
+          <div class="form-grid">
+            <label>Artist name <input name="avatarArtist" id="avatarArtist" maxlength="120"></label>
+            <label>Artist link <input name="avatarArtistUrl" id="avatarArtistUrl" type="url" maxlength="200" placeholder="https://"></label>
+            <p class="hint wide">Shown under the avatar. The name links when a link is set. Leave both blank to show nothing.</p>
+          </div>
+          <div class="avatar-row menu-row">
+            <img id="menu-preview" alt="" width="64" height="64">
+            <div>
+              <button type="button" id="menu-change" class="btn">Menu button</button>
+              <p class="hint">Picture for this sona’s side button. Transparent images work.</p>
+            </div>
+          </div>
+          <label class="wide">Speech
+            <input name="speech" id="speech" maxlength="120" placeholder="A short line from this character">
+          </label>
+          <p class="hint">Shown in a little bubble for 3 seconds when the avatar is hovered.</p>
         </fieldset>
 
-        <fieldset>
-          <legend>Reference sheet</legend>
-          <p class="hint">Shown under the description. The shirt button on the sheet steps through these images.</p>
-          <div class="drop" data-drop="reference">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="reference">browse</button></div>
-          <div id="reference-list" class="g-list" data-gallery-list="reference"></div>
-        </fieldset>
+        <div id="reference-fold"></div>
 
-        <fieldset>
-          <legend>Canonical</legend>
-          <div class="drop" data-drop="canonical">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="canonical">browse</button></div>
-          <div id="canonical-list" class="g-list" data-gallery-list="canonical"></div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Alternative</legend>
-          <div class="drop" data-drop="alternative">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="alternative">browse</button></div>
-          <div id="alternative-list" class="g-list" data-gallery-list="alternative"></div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Pixelated</legend>
-          <div class="drop" data-drop="pixelated">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="pixelated">browse</button></div>
-          <div id="pixelated-list" class="g-list" data-gallery-list="pixelated"></div>
-        </fieldset>
+        <button type="button" id="section-add" class="btn"><span class="plus" aria-hidden="true">+</span> Add new gallery section</button>
+        <div id="section-list"></div>
+        </details>
 
         <div class="savebar">
           <button type="button" id="delete-open" class="btn danger">Delete sona</button>
@@ -267,6 +408,8 @@
     </div>
   </dialog>
 
+  <script src="/editor-static/theme.js"></script>
+  <script src="/editor-static/credits.js"></script>
   <script src="/editor-static/editor.js"></script>
 </body>
 </html>

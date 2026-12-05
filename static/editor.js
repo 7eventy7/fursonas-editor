@@ -11,10 +11,17 @@
   };
 
   const FIELDS = [
-    "fullName", "pronunciation", "slug", "tagline", "shortDescription", "dateOfBirth", "nationality",
+    "fullName", "pronunciation", "slug", "tagline", "taglineHover", "shortDescription", "dateOfBirth", "nationality",
+    "avatarArtist", "avatarArtistUrl",
     "species", "identifiers", "gender", "pronouns", "orientation", "personalityType", "temperament", "alignment", "religion",
     "height", "weight", "speech"
   ];
+
+  PageTheme.fillSelects();
+  PageTheme.bind(() => {
+    updateSwatch();
+    markDirty();
+  });
 
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -88,13 +95,17 @@
     list.innerHTML = "";
     state.list.forEach((card) => {
       const item = document.createElement("li");
-      item.className = "sona-item" + (state.sona && state.sona.slug === card.slug ? " is-active" : "");
+      const priv = card.visibility === "private";
+      item.className = "sona-item" + (state.sona && state.sona.slug === card.slug ? " is-active" : "") + (priv ? " is-private" : " is-public");
       item.draggable = true;
       item.dataset.slug = card.slug;
       item.innerHTML = `
         <span class="grip" aria-hidden="true">⋮⋮</span>
         <button type="button" class="sona-select">
-          <img src="/${esc(card.avatar)}?t=${Date.now()}" alt="">
+          <span class="sona-face">
+            <img src="/${esc(card.avatar)}?t=${Date.now()}" alt="">
+            <em class="vis-flag">${priv ? "Private" : "Public"}</em>
+          </span>
           <span><strong>${esc(displayName(card))}</strong><small>${esc(card.slug)}</small></span>
         </button>`;
       item.querySelector(".sona-select").addEventListener("click", () => selectSona(card.slug));
@@ -150,7 +161,8 @@
   }
 
   async function selectSona(slug, force) {
-    if (!force && state.dirty && !window.confirm("Discard unsaved changes?")) return;
+    const discarding = !force && state.dirty;
+    if (discarding && !window.confirm("Discard unsaved changes?")) return;
     const sona = await api("/api/sonas/" + encodeURIComponent(slug));
     state.sona = sona;
     state.dirty = false;
@@ -161,7 +173,8 @@
     updateSwatch();
     setPreview(sona.slug);
     setStatus("Saved");
-    renderList();
+    if (discarding) await refreshList();
+    else renderList();
   }
 
   function fillForm(sona) {
@@ -175,13 +188,17 @@
     $("#primary-hex").value = primary;
     $("#accent-color").value = accent;
     $("#accent-hex").value = accent;
+    PageTheme.write(sona.theme || {});
     const pattern = (sona.theme && sona.theme.pattern) || "none";
     $("#pattern").value = Array.from($("#pattern").options).some((option) => option.value === pattern) ? pattern : "none";
-    $("#pattern-intensity").value = sona.theme ? sona.theme.patternIntensity : 0.22;
-    $("#pattern-scale").value = sona.theme ? sona.theme.patternScale : 1;
     $("#form-title").textContent = displayName(sona);
+    setVisibility(sona.visibility === "private" ? "private" : "public");
+    ensureReference(sona);
+    renderReference();
     $("#public-path").textContent = sona.slug + "/";
     renderPalette(sona.palette || [{ name: "Fur Color", color: "#ffffff" }]);
+    ensureSections(sona);
+    renderSections();
     $("#avatar-preview").src = "/" + sona.avatar + "?t=" + Date.now();
     $("#avatar-preview").alt = displayName(sona);
     const menuPreview = $("#menu-preview");
@@ -219,21 +236,82 @@
     if (add) add.disabled = items.length >= 24;
   }
 
+  const BUILTIN_NOTES = {
+    canonical: "Truest definitive character representations.",
+    alternative: "Different artistic character interpretations.",
+    pixelated: "Bitmapped style character illustrations."
+  };
+
+  function ensureSections(sona) {
+    if (Array.isArray(sona.sections)) {
+      sona.sections.forEach((section) => {
+        section.images = section.images || [];
+        if (section.note == null) section.note = BUILTIN_NOTES[section.id] || "";
+      });
+      return;
+    }
+    sona.sections = ["canonical", "alternative", "pixelated"].map((id) => ({
+      id,
+      title: sona[id + "Title"] || "New section",
+      note: BUILTIN_NOTES[id] || "",
+      images: (sona[id] && sona[id].images) || []
+    }));
+  }
+
+  const REFERENCE_TITLE = "Reference Sheet(s)";
+
+  function ensureReference(sona) {
+    sona.reference = sona.reference || {};
+    sona.reference.images = sona.reference.images || [];
+    if (sona.reference.title == null) sona.reference.title = REFERENCE_TITLE;
+    if (sona.reference.note == null) sona.reference.note = "";
+  }
+
+  function imagesFor(gallery) {
+    if (gallery === "reference") {
+      state.sona.reference = state.sona.reference || { images: [] };
+      return state.sona.reference.images;
+    }
+    const section = (state.sona.sections || []).find((item) => item.id === gallery);
+    if (!section) return null;
+    section.images = section.images || [];
+    return section.images;
+  }
+
+  function syncImageList(gallery) {
+    const root = document.querySelector('[data-gallery-list="' + gallery + '"]');
+    const images = imagesFor(gallery);
+    if (!root || !images) return;
+    root.querySelectorAll(".g-card").forEach((card) => {
+      const image = images[Number(card.dataset.index)];
+      if (!image) return;
+      image.caption = card.querySelector('[data-field="caption"]').value;
+      if (image.caption) image.alt = image.caption;
+      image.selfmade = card.querySelector('[data-field="selfmade"]').checked;
+      image.artistName = card.querySelector('[data-field="artist"]').value;
+      image.artistUrl = card.querySelector('[data-field="url"]').value;
+      image.mature = card.querySelector('[data-field="mature"]').checked;
+    });
+  }
+
+  function syncFold(fold, target) {
+    if (!fold || !target) return;
+    const title = fold.querySelector("[data-section-title]");
+    if (title) target.title = title.value;
+    const note = fold.querySelector("[data-section-note]");
+    if (note) target.note = note.value;
+  }
+
   function syncGalleries() {
     if (!state.sona) return;
-    ["reference", "canonical", "alternative", "pixelated"].forEach((gallery) => {
-      const root = document.querySelector('[data-gallery-list="' + gallery + '"]');
-      const images = state.sona[gallery].images;
-      root.querySelectorAll(".g-card").forEach((card) => {
-        const image = images[Number(card.dataset.index)];
-        if (!image) return;
-        image.caption = card.querySelector('[data-field="caption"]').value;
-        if (image.caption) image.alt = image.caption;
-        image.selfmade = card.querySelector('[data-field="selfmade"]').checked;
-        image.artistName = card.querySelector('[data-field="artist"]').value;
-        image.artistUrl = card.querySelector('[data-field="url"]').value;
-        image.mature = card.querySelector('[data-field="mature"]').checked;
-      });
+    ensureReference(state.sona);
+    syncFold(document.querySelector('#reference-fold [data-section="reference"]'), state.sona.reference);
+    syncImageList("reference");
+    (state.sona.sections || []).forEach((section) => {
+      const fold = document.querySelector('#section-list [data-section="' + section.id + '"]');
+      if (!fold) return;
+      syncFold(fold, section);
+      syncImageList(section.id);
     });
   }
 
@@ -245,23 +323,95 @@
       primaryColor: $("#primary-color").value,
       accentColor: $("#accent-color").value,
       pattern: $("#pattern").value,
-      patternIntensity: Number($("#pattern-intensity").value),
-      patternScale: Number($("#pattern-scale").value)
+      ...PageTheme.read()
     };
     payload.menuIcon = state.sona.menuIcon || "";
+    payload.visibility = $("#vis-private").getAttribute("aria-pressed") === "true" ? "private" : "public";
     payload.palette = readPalette();
-    payload.reference = { images: state.sona.reference.images };
-    payload.canonical = { images: state.sona.canonical.images };
-    payload.alternative = { images: state.sona.alternative.images };
-    payload.pixelated = { images: state.sona.pixelated.images };
+    payload.reference = {
+      title: state.sona.reference.title,
+      note: state.sona.reference.note || "",
+      images: state.sona.reference.images
+    };
+    payload.sections = (state.sona.sections || []).map((section) => ({
+      id: section.id,
+      title: section.title,
+      note: section.note || "",
+      images: section.images || []
+    }));
     return payload;
   }
 
+  function galleryFold(section, removable, open) {
+    return `
+      <details class="gallery-fold" data-section="${esc(section.id)}" ${open ? "open" : ""}>
+        <summary>
+          <span class="gallery-fold-name">${esc((section.title || "").trim() || "Untitled section")}</span>
+          <span class="gallery-fold-actions">
+            <button type="button" class="btn tiny" data-collapse>${open ? "Collapse" : "Expand"}</button>
+            ${removable ? '<button type="button" class="btn tiny danger" data-remove-section>Remove</button>' : ""}
+          </span>
+        </summary>
+        <label class="section-name">Section name
+          <input data-section-title maxlength="80" value="${esc(section.title || "")}" aria-label="Section name">
+        </label>
+        <label class="section-note">Description
+          <textarea data-section-note rows="2" maxlength="240" aria-label="Section description">${esc(section.note || "")}</textarea>
+        </label>
+        <div class="drop" data-drop="${esc(section.id)}">Drop images, GIFs, or videos (max 50 MB) here or <button type="button" data-browse="${esc(section.id)}">browse</button></div>
+        <div class="g-list" data-gallery-list="${esc(section.id)}"></div>
+      </details>`;
+  }
+
+  function bindFold(fold) {
+    fold.addEventListener("toggle", () => {
+      const button = fold.querySelector("[data-collapse]");
+      if (button) button.textContent = fold.open ? "Collapse" : "Expand";
+    });
+  }
+
+  function renderReference() {
+    const root = $("#reference-fold");
+    if (!root || !state.sona) return;
+    ensureReference(state.sona);
+    const current = root.querySelector("details");
+    const open = !current || current.open;
+    root.innerHTML = galleryFold({
+      id: "reference",
+      title: state.sona.reference.title,
+      note: state.sona.reference.note
+    }, false, open);
+    bindFold(root.querySelector("details"));
+  }
+
+  function renderSections() {
+    const root = $("#section-list");
+    const open = {};
+    root.querySelectorAll("[data-section]").forEach((fold) => {
+      open[fold.dataset.section] = fold.open;
+    });
+    const sections = state.sona.sections || [];
+    root.innerHTML = sections.map((section) => galleryFold(section, true, open[section.id] !== false)).join("");
+    const add = $("#section-add");
+    if (add) add.disabled = sections.length >= 12;
+    root.querySelectorAll(".gallery-fold").forEach(bindFold);
+  }
+
+  function newSectionId() {
+    const used = new Set((state.sona.sections || []).map((section) => section.id));
+    let id = "";
+    do {
+      id = "section-" + Math.random().toString(16).slice(2, 8);
+    } while (used.has(id));
+    return id;
+  }
+
   function renderGalleries() {
-    ["reference", "canonical", "alternative", "pixelated"].forEach((gallery) => {
+    const galleries = ["reference"].concat((state.sona.sections || []).map((section) => section.id));
+    galleries.forEach((gallery) => {
       const root = document.querySelector('[data-gallery-list="' + gallery + '"]');
-      state.sona[gallery] = state.sona[gallery] || { images: [] };
-      const images = state.sona[gallery].images;
+      const images = imagesFor(gallery);
+      if (!root || !images) return;
       root.innerHTML = images.map((image, index) => `
         <article class="g-card" data-index="${index}" data-gallery="${gallery}">
           <img src="/${esc(image.thumb)}?t=${Date.now()}" alt="">
@@ -308,7 +458,9 @@
     card.querySelector('[data-field="selfmade"]').addEventListener("change", () => applySelfmade(card));
     card.querySelector("[data-remove]").addEventListener("click", () => {
       syncGalleries();
-      state.sona[gallery].images.splice(Number(card.dataset.index), 1);
+      const images = imagesFor(gallery);
+      if (!images) return;
+      images.splice(Number(card.dataset.index), 1);
       renderGalleries();
       markDirty();
     });
@@ -327,7 +479,8 @@
       event.preventDefault();
       card.classList.remove("is-over");
       if (!state.dragCard || state.dragCard.gallery !== gallery) return;
-      const images = state.sona[gallery].images;
+      const images = imagesFor(gallery);
+      if (!images) return;
       const from = state.dragCard.index;
       let to = Number(card.dataset.index);
       if (from === to) {
@@ -343,16 +496,29 @@
     });
   }
 
+  function setVisibility(value) {
+    const priv = value === "private";
+    $("#vis-switch").classList.toggle("is-private", priv);
+    $("#vis-public").setAttribute("aria-pressed", priv ? "false" : "true");
+    $("#vis-private").setAttribute("aria-pressed", priv ? "true" : "false");
+  }
+
+  function chooseVisibility(value) {
+    setVisibility(value);
+    if (!state.sona) return;
+    state.sona.visibility = value;
+    const card = state.list.find((item) => item.slug === state.sona.slug);
+    if (card) card.visibility = value;
+    renderList();
+    markDirty();
+  }
+
   function updateSwatch() {
     const primary = $("#primary-color").value;
     const accent = $("#accent-color").value;
-    const pattern = $("#pattern").value;
-    const intensity = $("#pattern-intensity").value;
-    const scale = $("#pattern-scale").value;
-    $("#intensity-out").textContent = Math.round(Number(intensity) * 100) + "%";
-    $("#scale-out").textContent = Number(scale).toFixed(2) + "×";
     $("#primary-hex").value = primary;
     $("#accent-hex").value = accent;
+    PageTheme.syncOutputs();
     paintPreview();
   }
 
@@ -362,11 +528,12 @@
     const doc = frame.contentDocument;
     const body = doc && doc.body;
     if (!body || !body.classList.contains("site")) return;
-    body.style.setProperty("--primary", $("#primary-color").value);
-    body.style.setProperty("--accent", $("#accent-color").value);
-    body.style.setProperty("--pattern-intensity", $("#pattern-intensity").value);
-    body.style.setProperty("--pattern-scale", $("#pattern-scale").value);
-    body.className = "site pattern-" + $("#pattern").value;
+    PageTheme.apply(body, {
+      primaryColor: $("#primary-color").value,
+      accentColor: $("#accent-color").value,
+      pattern: $("#pattern").value,
+      ...PageTheme.read()
+    });
     const theme = doc.querySelector('meta[name="theme-color"]');
     if (theme) theme.setAttribute("content", $("#primary-color").value);
   }
@@ -424,7 +591,8 @@
         body
       });
       syncGalleries();
-      state.sona[gallery].images.push(...data.images);
+      const images = imagesFor(gallery);
+      if (images) images.push(...data.images);
       renderGalleries();
       markDirty();
     } catch (err) {
@@ -588,12 +756,18 @@
     }
   });
 
+  function setFolds(open) {
+    document.querySelectorAll("#sona-form details.fold").forEach((fold) => {
+      fold.open = open;
+    });
+  }
+  $("#folds-expand").addEventListener("click", () => setFolds(true));
+  $("#folds-collapse").addEventListener("click", () => setFolds(false));
+
   $("#sona-form").addEventListener("submit", save);
   $("#sona-form").addEventListener("input", (event) => {
     if (event.target.closest(".g-card")) return;
-    if (event.target.id === "primary-color" || event.target.id === "accent-color" || event.target.id === "pattern" || event.target.id === "pattern-intensity" || event.target.id === "pattern-scale") {
-      updateSwatch();
-    }
+    if (event.target.closest(".theme-panel")) updateSwatch();
     markDirty();
   });
 
@@ -638,29 +812,86 @@
     if (file) openCrop(file);
   });
 
-  document.querySelectorAll("[data-browse]").forEach((button) => {
-    button.addEventListener("click", () => {
-      state.browseGallery = button.dataset.browse;
-      $("#file-gallery").click();
-    });
-  });
   $("#file-gallery").addEventListener("change", () => {
     uploadGallery(state.browseGallery, $("#file-gallery").files);
     $("#file-gallery").value = "";
   });
 
-  document.querySelectorAll("[data-drop]").forEach((zone) => {
-    zone.addEventListener("dragover", (event) => {
+  document.addEventListener("click", (event) => {
+    const browse = event.target.closest("[data-browse]");
+    if (browse && $("#sona-form").contains(browse)) {
+      state.browseGallery = browse.dataset.browse;
+      $("#file-gallery").click();
+    }
+    const collapse = event.target.closest("[data-collapse]");
+    if (collapse) {
       event.preventDefault();
-      zone.classList.add("is-over");
-    });
-    zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
-    zone.addEventListener("drop", (event) => {
+      event.stopPropagation();
+      const fold = collapse.closest("details");
+      fold.open = !fold.open;
+      return;
+    }
+    const remove = event.target.closest("[data-remove-section]");
+    if (remove) {
       event.preventDefault();
-      zone.classList.remove("is-over");
-      uploadGallery(zone.dataset.drop, event.dataTransfer.files);
-    });
+      event.stopPropagation();
+      const fold = remove.closest("[data-section]");
+      if (!fold || fold.dataset.section === "reference") return;
+      const section = (state.sona.sections || []).find((item) => item.id === fold.dataset.section);
+      const name = (section && section.title.trim()) || "this section";
+      if (!window.confirm("Remove " + name + "? Its images are deleted when you save.")) return;
+      syncGalleries();
+      state.sona.sections = state.sona.sections.filter((item) => item.id !== fold.dataset.section);
+      renderSections();
+      renderGalleries();
+      markDirty();
+    }
   });
+
+  document.addEventListener("input", (event) => {
+    const title = event.target.closest("[data-section-title]");
+    if (!title) return;
+    const name = title.closest("details").querySelector(".gallery-fold-name");
+    if (name) name.textContent = title.value.trim() || "Untitled section";
+  });
+
+  document.addEventListener("dragover", (event) => {
+    const zone = event.target.closest("[data-drop]");
+    if (!zone || !$("#sona-form").contains(zone)) return;
+    event.preventDefault();
+    zone.classList.add("is-over");
+  });
+  document.addEventListener("dragleave", (event) => {
+    const zone = event.target.closest("[data-drop]");
+    if (zone) zone.classList.remove("is-over");
+  });
+  document.addEventListener("drop", (event) => {
+    const zone = event.target.closest("[data-drop]");
+    if (!zone || !$("#sona-form").contains(zone)) return;
+    event.preventDefault();
+    zone.classList.remove("is-over");
+    uploadGallery(zone.dataset.drop, event.dataTransfer.files);
+  });
+
+  $("#section-add").addEventListener("click", () => {
+    if (!state.sona) return;
+    syncGalleries();
+    ensureSections(state.sona);
+    if (state.sona.sections.length >= 12) return;
+    const section = { id: newSectionId(), title: "New section", note: "", images: [] };
+    state.sona.sections.push(section);
+    renderSections();
+    renderGalleries();
+    markDirty();
+    const input = document.querySelector('#section-list [data-section="' + section.id + '"] [data-section-title]');
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  });
+
+  $("#vis-public").addEventListener("click", () => chooseVisibility("public"));
+  $("#vis-private").addEventListener("click", () => chooseVisibility("private"));
 
   $("#preview-phone").addEventListener("click", () => {
     $("#preview-stage").classList.add("is-phone");

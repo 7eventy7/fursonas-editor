@@ -4,6 +4,7 @@
 <meta name="description" content="{{ description }}">
 <meta name="theme-color" content="{{ theme_color }}">
 <meta name="generator" content="my-fursonas local editor">
+{% if noindex %}<meta name="robots" content="noindex, nofollow">{% endif %}
 <link rel="canonical" href="{{ canonical }}">
 <link rel="icon" href="{{ root }}favicon.svg" type="image/svg+xml">
 <meta property="og:title" content="{{ page_title }}">
@@ -24,6 +25,6 @@
 <meta name="twitter:description" content="{{ description }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rowdies:wght@700&family=DM+Sans:ital,wght@0,400;0,500;1,400;1,500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link href="{{ fonts_href }}" rel="stylesheet">
 <link rel="stylesheet" href="{{ root }}sidebar/sidebar.css">
 <link rel="stylesheet" href="{{ root }}css/site.css">

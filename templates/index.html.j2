@@ -8,9 +8,10 @@
 {% set og_image = site.baseUrl ~ "/images/og.jpg?v=" ~ asset_v("images/og.jpg") %}
 {% set og_image_alt = site.title %}
 {% set theme_color = site.theme.primaryColor %}
+{% set fonts_href = font_stylesheet(site.theme) %}
 {% include "partials/head.html.j2" %}
 </head>
-<body class="site pattern-{{ site.theme.pattern }}" style="--accent: {{ site.theme.accentColor }}; --primary: {{ site.theme.primaryColor }}; --pattern-intensity: {{ site.theme.patternIntensity }}; --pattern-scale: {{ site.theme.patternScale }};">
+<body class="{{ theme_body_class(site.theme) }}" style="{{ theme_body_style(site.theme) }}">
   <a class="skip" href="#content">Skip to content</a>
   {% include "partials/edge.html.j2" %}
   <div class="page">
@@ -21,8 +22,8 @@
             <div class="name-lockup">
               <h1>{{ site.title }}</h1>
               {% set mark = site.menuIcon or "images/icons/sonas.png" %}
-              <img class="name-mark" src="{{ mark }}?v={{ asset_v(mark) }}" alt="">
-              {% if site.tagline %}<p class="tagline"><span>{{ site.tagline }}</span></p>{% endif %}
+              <span class="name-mark" style="--mark: url('{{ mark }}?v={{ asset_v(mark) }}')" role="img"><span class="name-mark-shape"></span></span>
+              {% if site.tagline %}<p class="tagline"{% if site.taglineHover %} data-hover="{{ site.taglineHover }}"{% endif %}><span>{{ site.tagline }}</span></p>{% endif %}
             </div>
             {% if site.description %}<p class="home-description">{{ site.description }}</p>{% endif %}
           </div>

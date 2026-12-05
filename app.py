@@ -96,17 +96,23 @@ def serve_site(rel: str):
 
 @app.get("/edit")
 def edit_page():
-    return send_file(LOCAL_DIR / "templates" / "editor.html")
+    response = send_file(LOCAL_DIR / "templates" / "editor.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/edit/site")
 def edit_site_page():
-    return send_file(LOCAL_DIR / "templates" / "editor-site.html")
+    response = send_file(LOCAL_DIR / "templates" / "editor-site.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/editor-static/<path:filename>")
 def editor_static(filename: str):
-    return send_from_directory(LOCAL_DIR / "static", filename)
+    response = send_from_directory(LOCAL_DIR / "static", filename)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/api/bootstrap")
@@ -124,6 +130,7 @@ def bootstrap():
                 "fullName": sona["fullName"],
                 "tagline": sona["tagline"],
                 "avatar": sona["avatar"],
+                "visibility": sona["visibility"],
             }
         )
     return jsonify(site=generate.public_site(site), sonas=cards)
@@ -220,7 +227,7 @@ def post_images(slug: str):
     if not generate.sona_path(slug).exists():
         raise FileNotFoundError(slug)
     gallery = request.args.get("gallery")
-    if gallery not in generate.GALLERY_GROUPS:
+    if not generate.valid_gallery(gallery or ""):
         raise EditorError("Pick a gallery.")
     uploads = [item for item in request.files.getlist("files") if item and item.filename]
     if not uploads:
